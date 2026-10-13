@@ -11,7 +11,12 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   // Browsers (the web app) may only call us from these addresses. Phones are not affected by CORS.
   const origins = (process.env.CORS_ORIGINS ?? 'http://localhost:8081,http://localhost:8099').split(',');
-  app.enableCors({ origin: origins });
+  // While developing, also allow this PC and phones on the same network (localhost, 127.0.0.1, 192.168.x.x, 10.x.x.x).
+  const devOrigin = /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+):\d+$/;
+  const isDev = process.env.NODE_ENV !== 'production';
+  app.enableCors({
+    origin: (origin, callback) => callback(null, !origin || origins.includes(origin) || (isDev && devOrigin.test(origin))),
+  });
   await app.listen(process.env.PORT ?? 3000);
 }
 await bootstrap();
