@@ -15,7 +15,8 @@ async function bootstrap() {
   const devOrigin = /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+):\d+$/;
   const isDev = process.env.NODE_ENV !== 'production';
   app.enableCors({
-    origin: (origin, callback) => callback(null, !origin || origins.includes(origin) || (isDev && devOrigin.test(origin))),
+    origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) =>
+      callback(null, !origin || origins.includes(origin) || (isDev && devOrigin.test(origin))),
   });
   await app.listen(process.env.PORT ?? 3000);
 }
