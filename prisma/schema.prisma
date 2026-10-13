@@ -1,0 +1,97 @@
+// LiveWellTogether database schema (PostgreSQL).
+// Passwords are NOT stored here: Firebase Authentication keeps them. We keep the Firebase uid.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String          @id @default(uuid())
+  firebaseUid   String          @unique
+  email         String          @unique
+  createdAt     DateTime        @default(now())
+  profile       Profile?
+  trustedDevices TrustedDevice[]
+  emailOtps     EmailOtp[]
+  refreshTokens RefreshToken[]
+  dailyActivity DailyActivity[]
+}
+
+model Profile {
+  userId          String   @id
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  birthDate       DateTime? @db.Date
+  sex             String?
+  heightCm        Float?
+  weightKg        Float?
+  activityPrefs   String[]
+  weeklyFrequency String?
+  mainGoal        String?
+  stepGoal        Int      @default(8000)
+  setupDone       Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+}
+
+/// A device that has passed email 2FA. Phone: expiresAt is null (never expires). Web: 30 days.
+model TrustedDevice {
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceIdHash   String
+  platform       String
+  createdAt      DateTime  @default(now())
+  expiresAt      DateTime?
+
+  @@unique([userId, deviceIdHash])
+}
+
+/// One-time 2FA code sent by email. Only a hash of the code is stored.
+model EmailOtp {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash     String
+  deviceIdHash String
+  platform     String
+  attempts     Int       @default(0)
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// Long-lived token used to get new access tokens. Only a hash is stored; it is replaced on every use.
+model RefreshToken {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  deviceIdHash String
+  platform     String
+  createdAt    DateTime  @default(now())
+  /// Phone: slides forward on every use. Web: fixed 30 days from sign-in.
+  expiresAt    DateTime
+  revokedAt    DateTime?
+
+  @@index([userId])
+}
+
+/// Daily step summary uploaded by the app (one row per user and day).
+model DailyActivity {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  steps     Int
+  distanceM Float?
+  source    String
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, date])
+}

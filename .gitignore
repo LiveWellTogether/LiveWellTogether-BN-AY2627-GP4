@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+build/
+.expo/
+web-build/
+
+# environment (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.log
+
+*.tsbuildinfo

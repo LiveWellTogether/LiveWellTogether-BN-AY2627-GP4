@@ -1,0 +1,28 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+
+import { AppController } from './app.controller.js';
+import { AppService } from './app.service.js';
+import { AuthModule } from './auth/auth.module.js';
+import { FirebaseModule } from './firebase/firebase.module.js';
+import { HealthController } from './health/health.controller.js';
+import { MailModule } from './mail/mail.module.js';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { UsersController } from './users/users.controller.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    // General limit for every endpoint; sensitive ones set a tighter limit of their own.
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    PrismaModule,
+    FirebaseModule,
+    MailModule,
+    AuthModule,
+  ],
+  controllers: [AppController, UsersController, HealthController],
+  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+})
+export class AppModule {}
