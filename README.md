@@ -132,15 +132,39 @@ All three must pass before you open a pull request.
 
 ## 9. How we work with Git
 
-`main` always works. **Nobody commits directly to `main`.** Every change goes through a branch and a pull request.
+We have two long-lived branches: `uat` (testing) and `main` (production). Both always work. **Nobody commits directly to `uat` or `main`.** Every change goes through a feature branch and a pull request. (GitHub does not enforce this on our free plan yet, so we keep to it by agreement. Emergency exceptions need a reason written in the pull request.)
+
+### Release flow and environments
+
+```
+feature branch  ->  pull request  ->  CI  ->  merge to uat  ->  UAT testing  ->  pull request  ->  merge to main
+                    (1 review)      (lint, build, tests)       (deploys to UAT)   (UAT sign-off)   (deploys to production)
+```
+
+| Environment | Branch | Where it runs | Data |
+|---|---|---|---|
+| Local | your feature branch | your computer, Docker database | test data |
+| UAT (staging) | `uat` | Azure (student account): one back-end server and one PostgreSQL database. Address to be added | synthetic test data only, its own `.env`, its own Firebase project |
+| Production | `main` | private server: Docker Compose (API, PostgreSQL, HTTPS proxy) | real user data |
+
+The database is **PostgreSQL 16** in every environment.
+
+Backups (planned, to be confirmed by the Developers in DV-03): a nightly database dump is encrypted before upload and sent to Azure Storage. One storage account holds two containers, `prod` and `uat`. Each environment gets its own upload key that can write to its own container only, cannot delete, and cannot read the other container. Keep old versions for a fixed time and test a restore every month. A restore must replay account deletions made since the backup.
+
+Rules:
+
+- Merging into `uat` needs: CI passes and 1 review. Merging `uat` into `main` needs: the UAT checks done, the approver named in the pull request, CI passes and 1 review
+- Never copy real user data into UAT. Never use production secrets in UAT
+- Urgent bug in production: branch from `main`, pull request into `main`, then merge `main` back into `uat` so they do not drift apart
+- Automatic deployment is planned (DV-04). Until it exists, the Developers deploy by hand after each merge
 
 ### Start a task
 
 1. Pick an issue from the GitHub Project board and assign it to yourself.
-2. Update `main` and make a new branch from it:
+2. Update `uat` and make a new branch from it:
 
 ```bash
-git switch main
+git switch uat
 git pull
 git switch -c feat/12-health-summary-endpoint
 ```
@@ -179,21 +203,31 @@ Check `git status` before committing. Never add `.env` or other secret files (th
 
 ```bash
 git push -u origin feat/12-health-summary-endpoint
-gh pr create --base main --title "feat: add weekly step summary endpoint" --body "Closes #12"
+gh pr create --base uat --title "feat: add weekly step summary endpoint" --body "Closes #12"
 ```
 
-(Or use the green **Compare & pull request** button on GitHub.) In the pull request:
+(Or use the green **Compare & pull request** button on GitHub. Check that the base branch says `uat`.) In the pull request:
 
-- Write what you changed and how to test it. `Closes #12` links the issue and closes it when merged
+- Write what you changed and how to test it. `Closes #12` links the issue (GitHub closes it only when the change reaches the default branch, so close it by hand after the merge into `uat` if needed)
 - Ask at least one teammate to review. Fix their comments with new commits on the same branch
 - Merge with **Merge pull request** only after the checks pass and someone approved
-- Then delete the branch (GitHub offers a button) and update your own copy: `git switch main`, `git pull`, `git branch -d feat/12-health-summary-endpoint`
+- Then delete the branch (GitHub offers a button) and update your own copy: `git switch uat`, `git pull`, `git branch -d feat/12-health-summary-endpoint`
+
+### Release to production
+
+When the team has tested `uat` and agrees it is ready:
+
+```bash
+gh pr create --base main --head uat --title "release: week 3 features" --body "UAT done by <name> on <date>. Checked: ..."
+```
+
+One teammate reviews and approves. After the merge, update your copy: `git switch main`, `git pull`.
 
 ### Keep your branch up to date
 
 ```bash
 git fetch origin
-git rebase origin/main      # or: git merge origin/main
+git rebase origin/uat       # or: git merge origin/uat
 ```
 
 If Git reports a conflict, open the files, keep the right lines, remove the `<<<<<<<` markers, then `git add` the files and `git rebase --continue`.
