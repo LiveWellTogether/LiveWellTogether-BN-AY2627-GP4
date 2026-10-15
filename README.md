@@ -111,10 +111,12 @@ Then start the front end (see the FN repository README). The web app calls this 
 ## 7. Check your work
 
 ```bash
-npm test            # unit tests
+npm test            # unit and HTTP integration tests (requires the migrated PostgreSQL database)
 npx oxlint src/     # lint
 npx nest build      # must build without errors
 ```
+
+The integration tests use fake Firebase and mail services, but exercise the real HTTP routes and PostgreSQL-backed Prisma service. Start the local database and run `npx prisma migrate deploy` before running tests. CI provisions PostgreSQL 16 and applies migrations automatically.
 
 All three must pass before you open a pull request.
 
