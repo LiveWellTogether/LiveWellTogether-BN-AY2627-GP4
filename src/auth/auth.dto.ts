@@ -1,8 +1,23 @@
-import { IsEmail, IsIn, IsString, Length, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsIn,
+  IsOptional,
+  IsString,
+  Length,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 const PLATFORMS = ['native', 'web'] as const;
 
 export class SessionDto {
+  @IsOptional()
+  @IsIn(['ios', 'android'])
+  nativeOS?: 'ios' | 'android';
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  modelName?: string;
   @IsString()
   @MinLength(20)
   @MaxLength(4096)

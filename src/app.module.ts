@@ -8,6 +8,8 @@ import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { FirebaseModule } from './firebase/firebase.module.js';
 import { HealthController } from './health/health.controller.js';
+import { WellnessController } from './health/wellness.controller.js';
+import { WellnessService } from './health/wellness.service.js';
 import { MailModule } from './mail/mail.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { UsersController } from './users/users.controller.js';
@@ -22,7 +24,16 @@ import { UsersController } from './users/users.controller.js';
     MailModule,
     AuthModule,
   ],
-  controllers: [AppController, UsersController, HealthController],
-  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [
+    AppController,
+    UsersController,
+    HealthController,
+    WellnessController,
+  ],
+  providers: [
+    AppService,
+    WellnessService,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}
