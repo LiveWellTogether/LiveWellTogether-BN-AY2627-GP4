@@ -9,6 +9,7 @@ import {
   IsString,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -19,6 +20,17 @@ export const MAIN_GOALS = ['lose_weight', 'keep_fit', 'build_strength', 'stay_ac
 
 /** Same limits as the app (apps/mobile/src/lib/validation.ts). */
 export class UpdateProfileDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(90000)
+  @Matches(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/)
+  avatarDataUrl?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  displayName?: string;
+
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'birthDate must be YYYY-MM-DD' })
   birthDate?: string;

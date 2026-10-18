@@ -1,4 +1,15 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Put, Req, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Put,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 
 import { JwtAuthGuard, type AuthedRequest } from '../auth/jwt-auth.guard.js';
 import { FirebaseService } from '../firebase/firebase.service.js';
@@ -25,13 +36,25 @@ export class UsersController {
   }
 
   @Put('profile')
-  async updateProfile(@Req() request: AuthedRequest, @Body() dto: UpdateProfileDto) {
+  async updateProfile(
+    @Req() request: AuthedRequest,
+    @Body() dto: UpdateProfileDto,
+  ) {
     if (dto.birthDate !== undefined) {
       const age = ageOn(dto.birthDate);
-      if (age === undefined) throw new BadRequestException('birthDate is not a real date');
-      if (age < MIN_AGE) throw new BadRequestException(`LiveWellTogether is for people aged ${MIN_AGE} and over`);
+      if (age === undefined)
+        throw new BadRequestException('birthDate is not a real date');
+      if (age < MIN_AGE)
+        throw new BadRequestException(
+          `LiveWellTogether is for people aged ${MIN_AGE} and over`,
+        );
     }
-    const data = { ...dto, birthDate: dto.birthDate ? new Date(`${dto.birthDate}T00:00:00.000Z`) : undefined };
+    const data = {
+      ...dto,
+      birthDate: dto.birthDate
+        ? new Date(`${dto.birthDate}T00:00:00.000Z`)
+        : undefined,
+    };
     return this.prisma.profile.upsert({
       where: { userId: request.userId },
       update: data,
@@ -44,13 +67,20 @@ export class UsersController {
   async export(@Req() request: AuthedRequest) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: request.userId },
-      include: { profile: true, dailyActivity: true },
+      include: {
+        profile: true,
+        dailyActivity: true,
+        dailyMetrics: true,
+        preferences: true,
+      },
     });
     return {
       email: user.email,
       createdAt: user.createdAt,
       profile: user.profile,
       dailyActivity: user.dailyActivity,
+      dailyMetrics: user.dailyMetrics,
+      preferences: user.preferences,
     };
   }
 
@@ -58,7 +88,9 @@ export class UsersController {
   @Delete()
   @HttpCode(204)
   async remove(@Req() request: AuthedRequest): Promise<void> {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: request.userId } });
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: request.userId },
+    });
     await this.prisma.user.delete({ where: { id: user.id } });
     await this.firebase.deleteUser(user.firebaseUid).catch(() => undefined);
   }

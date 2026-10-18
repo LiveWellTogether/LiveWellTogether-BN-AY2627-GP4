@@ -1,8 +1,26 @@
-import { Body, Controller, HttpCode, Inject, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 
 import { AuthService } from './auth.service.js';
-import { ForgotPasswordDto, LogoutDto, RefreshDto, SessionDto, VerifyCodeDto } from './auth.dto.js';
+import {
+  ForgotPasswordDto,
+  LogoutDto,
+  RefreshDto,
+  SessionDto,
+  VerifyCodeDto,
+} from './auth.dto.js';
 import { JwtAuthGuard, type AuthedRequest } from './jwt-auth.guard.js';
 
 @Controller('auth')
@@ -13,8 +31,15 @@ export class AuthController {
   @Post('session')
   @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  session(@Body() dto: SessionDto) {
-    return this.auth.startSession(dto.idToken, dto.deviceId, dto.platform);
+  session(@Body() dto: SessionDto, @Req() request: AuthedRequest) {
+    return this.auth.startSession(
+      dto.idToken,
+      dto.deviceId,
+      dto.platform,
+      request.headers['user-agent'],
+      dto.nativeOS,
+      dto.modelName,
+    );
   }
 
   @Post('2fa/verify')
@@ -42,6 +67,26 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async logoutAll(@Req() request: AuthedRequest): Promise<void> {
     await this.auth.revokeAll(request.userId);
+  }
+
+  @Get('devices')
+  @UseGuards(JwtAuthGuard)
+  devices(@Req() request: AuthedRequest) {
+    return this.auth.listDevices(
+      request.userId,
+      request.deviceIdHash,
+      request.headers['user-agent'],
+    );
+  }
+
+  @Delete('devices/:id')
+  @HttpCode(204)
+  @UseGuards(JwtAuthGuard)
+  async removeDevice(
+    @Req() request: AuthedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.auth.removeDevice(request.userId, id);
   }
 
   /** Always answers 204, whether or not the email has an account. */

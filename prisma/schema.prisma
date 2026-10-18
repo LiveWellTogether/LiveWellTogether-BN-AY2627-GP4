@@ -20,9 +20,39 @@ model User {
   emailOtps     EmailOtp[]
   refreshTokens RefreshToken[]
   dailyActivity DailyActivity[]
+  dailyMetrics  DailyMetric[]
+  preferences   UserPreference?
+}
+
+/// Canonical units only; the UI converts at the boundary.
+model DailyMetric {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date           DateTime @db.Date
+  type           String
+  value          Float
+  unit           String
+  source         String
+  manualOverride Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, date, type])
+}
+
+model UserPreference {
+  userId       String @id
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weightUnit   String @default("kg")
+  heightUnit   String @default("cm")
+  distanceUnit String @default("km")
+  timeFormat   String @default("24")
+  timeZone     String @default("Asia/Hong_Kong")
 }
 
 model Profile {
+  avatarDataUrl   String?
+  displayName     String?
   userId          String   @id
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   birthDate       DateTime? @db.Date
@@ -39,6 +69,9 @@ model Profile {
 
 /// A device that has passed email 2FA. Phone: expiresAt is null (never expires). Web: 30 days.
 model TrustedDevice {
+  browser         String?
+  operatingSystem String?
+  modelName       String?
   id             String    @id @default(uuid())
   userId         String
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -52,6 +85,9 @@ model TrustedDevice {
 
 /// One-time 2FA code sent by email. Only a hash of the code is stored.
 model EmailOtp {
+  browser         String?
+  operatingSystem String?
+  modelName       String?
   id           String    @id @default(uuid())
   userId       String
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)

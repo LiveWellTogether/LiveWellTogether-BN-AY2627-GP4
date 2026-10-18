@@ -122,13 +122,35 @@ All three must pass before you open a pull request.
 
 ## 8. Endpoints
 
+Daily wellness additions (DV-22/24/26/28): authenticated `GET /health/day?date=YYYY-MM-DD`, `PUT /health/metrics`, `GET /me/preferences`, `PUT /me/preferences`. DailyMetric values use canonical units (count, min, h, ml, kg, category/rating). The metric request contains `date`, `source: manual|device`, `metrics: [{type, value}]` and optional `overrideDevice`. Device values take precedence; manual replacement requires explicit override. Later device uploads preserve that override. Dates, values and account ownership are validated. Preferences affect display only.
+
+Apply the additive migration with `npx prisma migrate deploy` and regenerate with `npx prisma generate` (stop the API first if Windows locks the engine DLL). The old daily upload endpoint remains compatible. Export includes metrics and preferences; deleting a user cascades to both tables.
+
+The score engine is `prototype-v1`: activity 40, hydration 20, nutrition 20, sleep/mood 20; missing components are reweighted. Its constants are provisional product settings documented in `src/health/score.ts`, not clinical guidance. `/health/day` returns the current score, component contributions and yesterday's changes.
+
+To run the opt-in local PostgreSQL/HTTP wellness tests, set `$env:RUN_WELLNESS_DB_TESTS='1'`, run `npx vitest run src/health/wellness.integration.spec.ts`, then `Remove-Item Env:RUN_WELLNESS_DB_TESTS`. Tests create and clean up isolated fixture users only.
+
 | Method and path | Needs sign-in | Purpose |
 |---|---|---|
 | `POST /auth/session` | no (Firebase token in body) | start a session; returns tokens or a 2FA challenge |
 | `POST /auth/2fa/verify` | no | check the emailed code, returns tokens |
 | `POST /auth/refresh` | no (refresh token in body) | new tokens (old refresh token stops working) |
 | `POST /auth/logout`, `POST /auth/logout-all` | token for logout-all | sign out |
+| `GET /auth/devices` | access token | list this account's unexpired trusted devices; marks the current device |
+| `DELETE /auth/devices/:id` | access token | remove an owned trusted device and revoke its sessions and pending 2FA codes |
 | `POST /auth/forgot-password` | no | sends the reset email; always answers 204 |
+
+Access tokens are tied to a database session (`sid`). Removing a device or signing out everywhere invalidates its access and refresh tokens immediately. Tokens issued by older API versions without `sid` require a refresh or a new sign-in. Device labels now include browser major version and OS, or native OS/model. The labels survive 2FA and are refreshed at sign-in; current web records are also enriched when listed. Unknown clients fall back to generic labels. Raw user agents, location and last-seen time are not stored. Labels are descriptive only; trust still uses the hashed device ID.
+
+Device-management integration tests use isolated fixture users in the local PostgreSQL database, with Firebase and mail mocked. With Docker DB running and `.env` configured, run in PowerShell:
+
+```powershell
+$env:RUN_DEVICE_DB_TESTS='1'
+npx vitest run src/auth/device-sessions.integration.spec.ts
+Remove-Item Env:RUN_DEVICE_DB_TESTS
+```
+
+Only the fixture users are removed after the tests. Ordinary `npm test` skips these database tests.
 | `GET /me`, `PUT /me/profile`, `GET /me/export`, `DELETE /me` | yes | profile, privacy centre |
 | `PUT /health/daily`, `GET /health/daily` | yes | upload and list daily steps |
 
