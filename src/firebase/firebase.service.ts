@@ -32,6 +32,16 @@ export class FirebaseService {
     }
   }
 
+  /** Firebase uid for an email, or null when there is no such account. */
+  async uidForEmail(email: string): Promise<string | null> {
+    try {
+      return (await getAuth(this.app).getUserByEmail(email)).uid;
+    } catch (error) {
+      if ((error as { code?: string }).code === 'auth/user-not-found') return null;
+      throw error;
+    }
+  }
+
   async deleteUser(firebaseUid: string): Promise<void> {
     await getAuth(this.app).deleteUser(firebaseUid);
   }

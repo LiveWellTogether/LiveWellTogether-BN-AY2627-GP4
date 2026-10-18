@@ -108,13 +108,17 @@ Stop it with `Ctrl+C`. After changing code, build and start again.
 
 Then start the front end (see the FN repository README). The web app calls this API at `http://localhost:3000`.
 
-**Demo account.** For demos and screenshots, sign up a demo account in the app, then fill it with 14 days of example records:
+**Demo account (your own computer only).** Add this line to your `.env`:
 
-```bash
-node prisma/seed-demo.mjs <demo account email>
+```
+DEMO_MODE=true
 ```
 
-It replaces only that account's last 14 days and sets an example profile ("Alex"). Never run it on a real user's account. To skip real emails on your own computer, start the API with `MAIL_DRY_RUN=true`; the 2FA code is then printed in the terminal.
+Then every time the API starts, the demo account **demo@example.com / Demo2026!** gets 14 days of example data ("Alex"), two example friends (Sam and Mia) and a "Family" group (code FAMSAM). When you log in with it, the app fills in the 2FA code by itself, because the demo mailbox does not exist. Today is left half done, so you can show the check-in live; restarting the API resets the demo data.
+
+- It only changes the demo account and the two example friends, never other accounts.
+- The API refuses to start with `DEMO_MODE=true` and `NODE_ENV=production`. Never set it on the UAT or production server.
+- To skip real emails for other test accounts, also add `MAIL_DRY_RUN=true`; their codes are printed in the terminal.
 
 ## 7. Check your work
 

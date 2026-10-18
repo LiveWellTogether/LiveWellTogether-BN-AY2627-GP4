@@ -12,6 +12,7 @@ import { FirebaseService } from '../firebase/firebase.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { identifyClient } from './client-info.js';
+import { isDemoEmail } from '../demo/demo-config.js';
 import {
   ACCESS_TOKEN_SECONDS,
   addMinutes,
@@ -33,7 +34,13 @@ export type Tokens = {
 };
 export type SessionResult =
   | ({ twoFactorRequired: false } & Tokens)
-  | { twoFactorRequired: true; challengeId: string; expiresInMinutes: number };
+  | {
+      twoFactorRequired: true;
+      challengeId: string;
+      expiresInMinutes: number;
+      /** Only for the demo account, with DEMO_MODE on a developer's own computer. */
+      demoCode?: string;
+    };
 
 @Injectable()
 export class AuthService {
@@ -105,6 +112,14 @@ export class AuthService {
         expiresAt: addMinutes(now, OTP_MINUTES),
       },
     });
+    // The demo mailbox does not exist: in demo mode the app fills in the code instead.
+    if (isDemoEmail(user.email))
+      return {
+        twoFactorRequired: true,
+        challengeId: otp.id,
+        expiresInMinutes: OTP_MINUTES,
+        demoCode: code,
+      };
     await this.mail.sendOtp(user.email, code, OTP_MINUTES);
     return {
       twoFactorRequired: true,

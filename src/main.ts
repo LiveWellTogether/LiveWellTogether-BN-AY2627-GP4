@@ -3,8 +3,10 @@ import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
 
 import { AppModule } from './app.module.js';
+import { demoConfig } from './demo/demo-config.js';
 
 async function bootstrap() {
+  demoConfig(); // stops here if DEMO_MODE is set on a production server
   const app = await NestFactory.create(AppModule);
   app.use(helmet());
   // Reject unknown fields and wrong types before any code runs.
