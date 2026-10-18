@@ -27,6 +27,9 @@ export class WellnessController {
   ) {
     return this.wellness.save(req.userId, dto);
   }
+  @Get('me/streak') streak(@Req() req: AuthedRequest) {
+    return this.wellness.streak(req.userId);
+  }
   @Get('me/preferences') preferences(@Req() req: AuthedRequest) {
     return this.wellness.preferences(req.userId);
   }

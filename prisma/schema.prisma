@@ -22,6 +22,7 @@ model User {
   dailyActivity DailyActivity[]
   dailyMetrics  DailyMetric[]
   preferences   UserPreference?
+  groupMembers  GroupMember[]
 }
 
 /// Canonical units only; the UI converts at the boundary.
@@ -130,4 +131,26 @@ model DailyActivity {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, date])
+}
+
+/// Together: a small group of friends or family who see each other's check-in streak.
+/// Only the display name and streak are shared, never health records.
+model Group {
+  id        String        @id @default(uuid())
+  name      String
+  code      String        @unique
+  ownerId   String
+  createdAt DateTime      @default(now())
+  members   GroupMember[]
+}
+
+model GroupMember {
+  groupId  String
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime @default(now())
+
+  @@id([groupId, userId])
+  @@index([userId])
 }
