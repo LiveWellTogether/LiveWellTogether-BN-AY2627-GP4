@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { streakFrom, todayIn } from './streak.js';
 import { calculateScore, METRIC_RULES, type MetricValues } from './score.js';
 import type { PreferencesDto, SaveMetricsDto } from './wellness.dto.js';
 
@@ -184,6 +185,22 @@ export class WellnessService {
     };
   }
 
+  /** Check-in streak: consecutive days with any record, in the user time zone. */
+  async streak(userId: string) {
+    const { timeZone } = await this.preferences(userId);
+    const today = todayIn(timeZone);
+    const from = new Date(`${today}T00:00:00Z`);
+    from.setUTCDate(from.getUTCDate() - 120);
+    const rows = await this.prisma.dailyMetric.findMany({
+      where: { userId, date: { gte: from } },
+      select: { date: true },
+      distinct: ['date'],
+    });
+    return streakFrom(
+      rows.map((row) => row.date.toISOString().slice(0, 10)),
+      today,
+    );
+  }
   async preferences(userId: string) {
     return (
       (await this.prisma.userPreference.findUnique({
