@@ -108,6 +108,14 @@ Stop it with `Ctrl+C`. After changing code, build and start again.
 
 Then start the front end (see the FN repository README). The web app calls this API at `http://localhost:3000`.
 
+**Demo account.** For demos and screenshots, sign up a demo account in the app, then fill it with 14 days of example records:
+
+```bash
+node prisma/seed-demo.mjs <demo account email>
+```
+
+It replaces only that account's last 14 days and sets an example profile ("Alex"). Never run it on a real user's account. To skip real emails on your own computer, start the API with `MAIL_DRY_RUN=true`; the 2FA code is then printed in the terminal.
+
 ## 7. Check your work
 
 ```bash
