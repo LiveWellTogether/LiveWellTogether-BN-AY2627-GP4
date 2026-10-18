@@ -13,6 +13,10 @@ import { WellnessService } from './health/wellness.service.js';
 import { MailModule } from './mail/mail.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { UsersController } from './users/users.controller.js';
+import { RecipesController } from './recipes/recipes.controller.js';
+import { RecipesService } from './recipes/recipes.service.js';
+import { GroupsController } from './groups/groups.controller.js';
+import { GroupsService } from './groups/groups.service.js';
 
 @Module({
   imports: [
@@ -29,10 +33,14 @@ import { UsersController } from './users/users.controller.js';
     UsersController,
     HealthController,
     WellnessController,
+    RecipesController,
+    GroupsController,
   ],
   providers: [
     AppService,
     WellnessService,
+    RecipesService,
+    GroupsService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
