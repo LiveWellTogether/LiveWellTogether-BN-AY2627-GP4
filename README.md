@@ -70,6 +70,8 @@ cp .env.example .env        # PowerShell: Copy-Item .env.example .env
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Gmail SMTP: host `smtp.gmail.com`, port `465`, secure `true`, a Gmail **App Password** | Ask the Project Manager, or use your own Gmail (turn on 2-Step Verification, then create an App Password) |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Firebase service account | Firebase console > Project settings > Service accounts > Generate new private key. Keep the key in quotes with `\n` for line breaks |
 | `APP_WEB_URL` | `http://localhost:8081` | already filled |
+| `MAIL_DRY_RUN` | `true` on your own computer: codes and links are printed in the terminal, no email is sent | optional, add it yourself |
+| `DEMO_MODE` | `true` on your own computer only: demo account with example data (see "Demo account" below) | optional, add it yourself; **never** on UAT or production |
 
 Rules for secrets:
 
@@ -108,13 +110,39 @@ Stop it with `Ctrl+C`. After changing code, build and start again.
 
 Then start the front end (see the FN repository README). The web app calls this API at `http://localhost:3000`.
 
-**Demo account.** For demos and screenshots, sign up a demo account in the app, then fill it with 14 days of example records:
+### Demo account (your own computer only)
 
-```bash
-node prisma/seed-demo.mjs <demo account email>
-```
+Use this for demos, screenshots and testing. No sign-up and no email are needed.
 
-It replaces only that account's last 14 days and sets an example profile ("Alex"). Never run it on a real user's account. To skip real emails on your own computer, start the API with `MAIL_DRY_RUN=true`; the 2FA code is then printed in the terminal.
+| | |
+|---|---|
+| Email | `demo@example.com` |
+| Password | `Demo2026!` |
+| 2FA code | filled in by the app |
+
+**Set up (once):**
+
+1. Open `.env` in the BN folder and add these two lines at the end:
+
+   ```
+   DEMO_MODE=true
+   MAIL_DRY_RUN=true
+   ```
+
+2. Start the API (`npx nest build`, then `node dist/main.js`). You should see `DEMO_MODE is on (this computer only)`.
+3. Start the web app (FN README) and log in with the demo account. The 2FA code is already filled in: press **Verify**.
+
+**What you get** every time the API starts:
+
+- "Alex": profile and 14 days of steps, sleep, water, meals, mood, energy and weight. Today is only half done (no dinner, sleep or weight), so you can show the check-in live.
+- Two example friends, **Sam** (9-day streak) and **Mia** (4-day streak), and a **Family** group with code `FAMSAM` (Explore > Together).
+
+**Good to know:**
+
+- Restarting the API resets the demo data to the start. Anything you entered during a demo is replaced.
+- Only the demo account and the two example friends change. Other accounts still get the 2FA code by email (or in the terminal with `MAIL_DRY_RUN=true`).
+- The API refuses to start with `DEMO_MODE=true` and `NODE_ENV=production`. **Never** add `DEMO_MODE` on the UAT or production server.
+- If the log says "no Firebase account for demo@example.com", the demo account was removed from Firebase. Sign it up once in the app with the email and password above, then restart the API.
 
 ## 7. Check your work
 

@@ -17,6 +17,7 @@ import { RecipesController } from './recipes/recipes.controller.js';
 import { RecipesService } from './recipes/recipes.service.js';
 import { GroupsController } from './groups/groups.controller.js';
 import { GroupsService } from './groups/groups.service.js';
+import { DemoService } from './demo/demo.service.js';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { GroupsService } from './groups/groups.service.js';
     WellnessService,
     RecipesService,
     GroupsService,
+    DemoService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
