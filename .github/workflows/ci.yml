@@ -23,6 +23,8 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://livewell:livewell_test_password@localhost:5432/livewell_test?schema=public
+      # Also run the HTTP tests against the PostgreSQL service above.
+      RUN_WELLNESS_DB_TESTS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,4 +34,8 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npx prisma migrate deploy
+      # The tests read .env; the example values are enough, and DATABASE_URL above wins.
+      - run: cp .env.example .env
+      - run: npm run lint
+      - run: npx nest build
       - run: npm test
