@@ -8,7 +8,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { WellnessService } from '../health/wellness.service.js';
 import { GroupsController } from './groups.controller.js';
-import { GroupsService, MAX_GROUPS_PER_USER, newCode, normaliseCode } from './groups.service.js';
+import { GroupsService, MAX_CHEERS_PER_DAY, MAX_GROUPS_PER_USER, newCode, normaliseCode } from './groups.service.js';
 
 describe('group codes', () => {
   it('are 6 characters without look-alike letters', () => {
@@ -77,6 +77,38 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')('groups HTTP and loca
       body: body === undefined ? undefined : JSON.stringify(body),
     });
 
+  it('shows a streak only after the member opts in, and you always see your own', async () => {
+    const a = await fixture('Ann'),
+      b = await fixture('Ben');
+    const group = await (await call(a.token, 'POST', '/groups', { name: 'Opt in' })).json();
+    const seen = await (await call(b.token, 'POST', '/groups/join', { code: group.code })).json();
+    const other = (list: { isMe: boolean }[]) => list.find((m) => !m.isMe);
+    expect(other(seen.members)).toMatchObject({ shareStreak: false, streak: null, checkedInToday: null });
+    expect(seen.members.find((m: { isMe: boolean }) => m.isMe).streak).toEqual(expect.any(Number));
+    expect((await call(a.token, 'PUT', `/groups/${group.id}/members/me`, { shareStreak: true })).status).toBe(200);
+    const after = await (await call(b.token, 'GET', '/groups')).json();
+    expect(other(after[0].members)).toMatchObject({ shareStreak: true, streak: expect.any(Number) });
+  });
+
+  it('sends preset messages only, limits them, and removes them when the sender leaves', async () => {
+    const a = await fixture('Ann'),
+      b = await fixture('Ben'),
+      outsider = await fixture('Out');
+    const group = await (await call(a.token, 'POST', '/groups', { name: 'Cheers' })).json();
+    await call(b.token, 'POST', '/groups/join', { code: group.code });
+    const path = `/groups/${group.id}/cheers`;
+    expect((await call(b.token, 'POST', path, { message: 'keep_going' })).status).toBe(200);
+    const view = await (await call(a.token, 'GET', '/groups')).json();
+    expect(view[0].cheers).toEqual([expect.objectContaining({ fromMe: false, displayName: 'Ben', message: 'keep_going' })]);
+    expect(JSON.stringify(view[0].cheers)).not.toContain('example.invalid');
+    expect((await call(b.token, 'POST', path, { message: 'hello, call me' })).status).toBe(400);
+    expect((await call(outsider.token, 'POST', path, { message: 'proud' })).status).toBe(404);
+    for (let i = 1; i < MAX_CHEERS_PER_DAY; i++) expect((await call(b.token, 'POST', path, { message: 'cheers' })).status).toBe(200);
+    expect((await call(b.token, 'POST', path, { message: 'cheers' })).status).toBe(429);
+    await call(b.token, 'DELETE', `/groups/${group.id}/members/me`);
+    expect(await prisma.groupCheer.count({ where: { groupId: group.id } })).toBe(0);
+  });
+
   it('creates, joins, shows only names and streaks, and leaves', async () => {
     const a = await fixture('Ann'),
       b = await fixture('Ben');
@@ -94,7 +126,7 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')('groups HTTP and loca
     expect(seen.isOwner).toBe(false);
     expect(seen.members).toHaveLength(2);
     for (const member of seen.members)
-      expect(Object.keys(member).sort()).toEqual(['checkedInToday', 'displayName', 'isMe', 'streak']);
+      expect(Object.keys(member).sort()).toEqual(['checkedInToday', 'displayName', 'isMe', 'shareStreak', 'streak']);
     expect(JSON.stringify(seen)).not.toContain('example.invalid');
     expect(JSON.stringify(seen)).not.toContain('waterMl');
 

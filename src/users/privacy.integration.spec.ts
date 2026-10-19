@@ -27,6 +27,7 @@ const EXPORTED: Record<string, string> = {
   AiUsage: 'aiUsage',
   GroupMember: 'groups',
   TrustedDevice: 'trustedDevices',
+  GroupCheer: 'cheers',
 };
 const DELETED_ONLY = ['EmailOtp', 'RefreshToken'];
 
@@ -128,6 +129,7 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')('export and delete, l
       data: { name: 'Alone', code: 'PRV' + randomUUID().slice(0, 5), ownerId: me.id, members: { create: [{ userId: me.id }] } },
     });
 
+    await prisma.groupCheer.create({ data: { groupId: shared.id, fromUserId: me.id, message: 'keep_going' } });
     const exported = await (await call(me.token, 'GET', '/me/export')).json();
     for (const key of Object.values(EXPORTED)) {
       const value = exported[key];
@@ -147,6 +149,7 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')('export and delete, l
       prisma.aiReport.count(where),
       prisma.aiUsage.count(where),
       prisma.groupMember.count(where),
+      prisma.groupCheer.count({ where: { fromUserId: me.id } }),
       prisma.trustedDevice.count(where),
       prisma.emailOtp.count(where),
       prisma.refreshToken.count(where),

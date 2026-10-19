@@ -86,6 +86,7 @@ export class UsersController {
         aiUsage: true,
         groupMembers: { include: { group: true } },
         trustedDevices: true,
+        groupCheers: { include: { group: { select: { name: true } } } },
       },
     });
     return {
@@ -103,7 +104,9 @@ export class UsersController {
         code: m.group.code,
         owner: m.group.ownerId === user.id,
         joinedAt: m.joinedAt,
+        shareStreak: m.shareStreak,
       })),
+      cheers: user.groupCheers.map((c) => ({ group: c.group.name, message: c.message, sentAt: c.createdAt })),
       // Hashes are left out: they are security values, not information about the user.
       trustedDevices: user.trustedDevices.map((d) => ({
         platform: d.platform,
