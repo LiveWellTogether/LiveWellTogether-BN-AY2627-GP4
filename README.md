@@ -75,6 +75,7 @@ cp .env.example .env        # PowerShell: Copy-Item .env.example .env
 | `DEEPSEEK_API_KEY` | DeepSeek API key for the AI health report. Without it the AI report says the service is unavailable; everything else works | Ask the Project Manager. **Never** paste it in chat, Git or screenshots |
 | `DEEPSEEK_MODEL` | `deepseek-flash` | already filled |
 | `AI_MONTHLY_BUDGET_USD` | Stop all AI reports for the rest of the month when the estimated DeepSeek cost reaches this (US$) | already filled (`5`) |
+| `AI_ALERT_EMAIL` | Email that gets one alert a month when AI spending passes 80% of the budget | optional; the team or PM email |
 
 Rules for secrets:
 

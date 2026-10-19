@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { parseAnswer } from './ai-output.js';
 import { buildMessages, systemPrompt } from './ai-prompt.js';
 import { ageBand, buildSummary, reportPeriod } from './ai-summary.js';
+import { CircuitBreaker } from './circuit-breaker.js';
 import { costUsd, DeepSeekClient, DeepSeekError } from './deepseek.client.js';
 
 const TODAY = '2026-10-19'; // a Monday
@@ -153,5 +154,33 @@ describe('DeepSeek client', () => {
 
   it('estimates cost at the peak price', () => {
     expect(costUsd(1_000_000, 1_000_000)).toBeCloseTo(1.5);
+  });
+});
+
+describe('circuit breaker', () => {
+  it('opens after 3 failures in a row, then allows one trial call after the cool-down', () => {
+    let now = 0;
+    const breaker = new CircuitBreaker(3, 1000, () => now);
+    breaker.failure();
+    breaker.failure();
+    expect(breaker.canCall()).toBe(true);
+    breaker.failure();
+    expect(breaker.state).toBe('open');
+    expect(breaker.canCall()).toBe(false);
+    now = 1000;
+    expect(breaker.state).toBe('half-open');
+    breaker.failure(); // the trial call failed: open again
+    expect(breaker.canCall()).toBe(false);
+    now = 2000;
+    breaker.success();
+    expect(breaker.state).toBe('closed');
+  });
+  it('a success resets the count', () => {
+    const breaker = new CircuitBreaker(3, 1000, () => 0);
+    breaker.failure();
+    breaker.failure();
+    breaker.success();
+    breaker.failure();
+    expect(breaker.canCall()).toBe(true);
   });
 });

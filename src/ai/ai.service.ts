@@ -15,15 +15,23 @@ import type { AiReport } from '@prisma/client';
 import { isDemoEmail } from '../demo/demo-config.js';
 import { todayIn } from '../health/streak.js';
 import { WellnessService } from '../health/wellness.service.js';
+import { MailService } from '../mail/mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ageOn } from '../users/age.js';
 import { parseAnswer } from './ai-output.js';
 import { buildMessages } from './ai-prompt.js';
 import { addDays, buildSummary, type MetricRow } from './ai-summary.js';
 import { AI_CONSENT_VERSION, MONTHLY_REPORTS, REPORT_DAYS, type AiLanguage } from './ai.constants.js';
+import { CircuitBreaker } from './circuit-breaker.js';
 import { costUsd, DeepSeekClient } from './deepseek.client.js';
 
 export const AI_MIN_AGE = 18;
+
+/** Share of the monthly budget at which the team gets one alert email (DV-39). */
+export const BUDGET_ALERT_SHARE = 0.8;
+
+/** Why AI reports cannot be made right now: no key, budget used up, or DeepSeek failing (DV-44). */
+export type AiUnavailable = 'off' | 'budget' | 'down';
 
 function toReport(report: AiReport) {
   return {
@@ -49,12 +57,15 @@ export class AiService {
   private readonly logger = new Logger(AiService.name);
   /** Users with a report in progress: one at a time each, so the quota cannot be raced. */
   private readonly running = new Set<string>();
+  /** Opens after 3 DeepSeek failures in a row; calls stop for 5 minutes (DV-34). */
+  readonly breaker = new CircuitBreaker();
 
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(WellnessService) private readonly wellness: WellnessService,
     @Inject(DeepSeekClient) private readonly client: DeepSeekClient,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(MailService) private readonly mail: MailService,
   ) {}
 
   private async context(userId: string) {
@@ -92,16 +103,45 @@ export class AiService {
     return rows.filter((row) => todayIn(timeZone, row.createdAt).slice(0, 7) === month).length;
   }
 
-  /** Monthly spending switch for the whole app (DV-39). */
-  private async overBudget() {
-    const budget = Number(this.config.get<string>('AI_MONTHLY_BUDGET_USD') ?? 5);
+  private monthStart() {
     const now = new Date();
-    const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  }
+
+  private budget() {
+    return Number(this.config.get<string>('AI_MONTHLY_BUDGET_USD') ?? 5);
+  }
+
+  /** Estimated DeepSeek spending this calendar month (UTC), for the whole app. */
+  private async spentThisMonth() {
     const spent = await this.prisma.aiUsage.aggregate({
-      where: { createdAt: { gte: since } },
+      where: { createdAt: { gte: this.monthStart() } },
       _sum: { costUsd: true },
     });
-    return (spent._sum.costUsd ?? 0) >= budget;
+    return spent._sum.costUsd ?? 0;
+  }
+
+  /** null when reports can be made; otherwise the reason (DV-39 budget switch, DV-34 breaker). */
+  private async unavailable(): Promise<AiUnavailable | null> {
+    if (!this.client.configured) return 'off';
+    if ((await this.spentThisMonth()) >= this.budget()) return 'budget';
+    return this.breaker.canCall() ? null : 'down';
+  }
+
+  /** One email per month when spending passes BUDGET_ALERT_SHARE of the budget (DV-39). */
+  private async checkBudgetAlert(userId: string) {
+    const budget = this.budget();
+    const spent = await this.spentThisMonth();
+    if (spent < budget * BUDGET_ALERT_SHARE) return;
+    const sent = await this.prisma.aiUsage.count({
+      where: { status: 'alert', createdAt: { gte: this.monthStart() } },
+    });
+    if (sent) return;
+    // Recorded as a zero-cost usage row, so the alert is sent once a month even after a restart.
+    await this.prisma.aiUsage.create({ data: { userId, status: 'alert' } });
+    this.logger.warn(`AI spending alert: about US$${spent.toFixed(2)} of US$${budget.toFixed(2)} this month`);
+    const to = this.config.get<string>('AI_ALERT_EMAIL');
+    if (to) await this.mail.sendAiBudgetAlert(to, spent, budget).catch(() => undefined);
   }
 
   private async rows(userId: string, today: string): Promise<MetricRow[]> {
@@ -127,10 +167,10 @@ export class AiService {
 
   async status(userId: string) {
     const ctx = await this.context(userId);
-    const [used, rows, overBudget] = await Promise.all([
+    const [used, rows, unavailable] = await Promise.all([
       this.usedThisMonth(userId, ctx.timeZone, ctx.today),
       this.rows(userId, ctx.today),
-      this.overBudget(),
+      this.unavailable(),
     ]);
     const { daysRecorded } = buildSummary(rows, ctx.today, { age: ctx.age ?? AI_MIN_AGE, stepGoal: 8000 });
     return {
@@ -142,7 +182,8 @@ export class AiService {
         : { limit: MONTHLY_REPORTS, used, left: Math.max(0, MONTHLY_REPORTS - used) },
       daysRecorded,
       reportDays: REPORT_DAYS,
-      available: this.client.configured && !overBudget,
+      available: unavailable === null,
+      unavailableReason: unavailable,
     };
   }
 
@@ -162,7 +203,14 @@ export class AiService {
     });
   }
 
-  async createReport(userId: string, language: AiLanguage, confirmFewDays = false) {
+  async createReport(userId: string, language: AiLanguage, confirmFewDays = false, idempotencyKey?: string) {
+    // Same key as an earlier request: return that report, without a new call or quota use (DV-40).
+    if (idempotencyKey) {
+      const earlier = await this.prisma.aiReport.findUnique({
+        where: { userId_idempotencyKey: { userId, idempotencyKey } },
+      });
+      if (earlier) return toReport(earlier);
+    }
     if (this.running.has(userId)) throw new ConflictException({ code: 'busy' });
     this.running.add(userId);
     try {
@@ -172,8 +220,8 @@ export class AiService {
       if (!ctx.consented) throw new ForbiddenException({ code: 'consent' });
       if (!ctx.unlimited && (await this.usedThisMonth(userId, ctx.timeZone, ctx.today)) >= MONTHLY_REPORTS)
         throw new HttpException({ code: 'quota' }, 429);
-      if (!this.client.configured || (await this.overBudget()))
-        throw new ServiceUnavailableException({ code: 'unavailable' });
+      const unavailable = await this.unavailable();
+      if (unavailable) throw new ServiceUnavailableException({ code: 'unavailable', reason: unavailable });
 
       const built = buildSummary(await this.rows(userId, ctx.today), ctx.today, {
         age: ctx.age,
@@ -197,10 +245,15 @@ export class AiService {
       try {
         result = await this.client.chat(buildMessages(built.summary, language, built.daysRecorded));
       } catch (reason) {
+        this.breaker.failure();
         this.logger.warn(`AI report failed: ${reason instanceof Error ? reason.message : 'unknown'}`);
         await this.prisma.aiUsage.create({ data: log('error') });
-        throw new ServiceUnavailableException({ code: 'unavailable' });
+        throw new ServiceUnavailableException({
+          code: 'unavailable',
+          reason: this.breaker.canCall() ? 'error' : 'down',
+        });
       }
+      this.breaker.success();
       const answer = parseAnswer(result.content);
       if (!answer) {
         await this.prisma.aiUsage.create({ data: log('invalid', result.inputTokens, result.outputTokens) });
@@ -214,11 +267,13 @@ export class AiService {
             periodEnd: new Date(`${built.periodEnd}T00:00:00Z`),
             daysRecorded: built.daysRecorded,
             language,
+            idempotencyKey,
             ...answer,
           },
         }),
         this.prisma.aiUsage.create({ data: log('ok', result.inputTokens, result.outputTokens) }),
       ]);
+      await this.checkBudgetAlert(userId).catch(() => undefined);
       return toReport(report);
     } finally {
       this.running.delete(userId);

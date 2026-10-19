@@ -1,10 +1,12 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
   HttpCode,
   Inject,
+  Headers,
   Param,
   ParseUUIDPipe,
   Post,
@@ -56,8 +58,14 @@ export class AiController {
   // Tighter limit on the call that costs money (DV-40), on top of the monthly quota.
   @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @Post('reports')
-  createReport(@Req() req: AuthedRequest, @Body() dto: CreateReportDto) {
-    return this.ai.createReport(req.userId, dto.language, dto.confirmFewDays);
+  createReport(
+    @Req() req: AuthedRequest,
+    @Body() dto: CreateReportDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    if (idempotencyKey !== undefined && !/^[A-Za-z0-9-]{8,64}$/.test(idempotencyKey))
+      throw new BadRequestException('Idempotency-Key must be 8 to 64 letters, digits or dashes');
+    return this.ai.createReport(req.userId, dto.language, dto.confirmFewDays, idempotencyKey);
   }
 
   @Get('reports') list(@Req() req: AuthedRequest) {

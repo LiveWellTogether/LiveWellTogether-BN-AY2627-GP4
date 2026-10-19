@@ -37,6 +37,15 @@ export class MailService {
     );
   }
 
+  /** Tells the team that AI spending passed the alert level (DV-39). Holds no personal data. */
+  async sendAiBudgetAlert(to: string, spentUsd: number, budgetUsd: number): Promise<void> {
+    await this.send(
+      to,
+      'LiveWellTogether: AI spending alert',
+      `Estimated DeepSeek spending this month is US$${spentUsd.toFixed(2)} of the US$${budgetUsd.toFixed(2)} budget.\n\nAI reports stop automatically when the budget is reached. Check the DeepSeek Usage page, and raise AI_MONTHLY_BUDGET_USD only if this is expected.`,
+    );
+  }
+
   private async send(to: string, subject: string, text: string): Promise<void> {
     // Development only: print the message instead of sending it. Never enable this in production.
     if (this.dryRun) {
