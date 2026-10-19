@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import { AI_CONSENT_VERSION } from '../ai/ai.constants.js';
 
 export const DEMO_DAYS = 14;
 export const DEMO_GROUP_CODE = 'FAMSAM';
@@ -128,5 +129,38 @@ export async function seedDemo(prisma: PrismaClient, userId: string) {
       update: {},
       create: { groupId: group.id, userId: id },
     });
+  await seedAiReport(prisma, userId);
   return { days: DEMO_DAYS, records: rows.length };
+}
+
+/**
+ * The demo account starts with AI consent and one example report, so the AI screens can be shown
+ * without waiting. The report is marked as a sample (the app labels it); a live analysis still works.
+ */
+async function seedAiReport(prisma: PrismaClient, userId: string) {
+  const consent = { version: AI_CONSENT_VERSION, givenAt: new Date(), withdrawnAt: null };
+  await prisma.aiConsent.upsert({ where: { userId }, update: consent, create: { userId, ...consent } });
+  await prisma.aiReport.deleteMany({ where: { userId, sample: true } });
+  await prisma.aiReport.create({
+    data: {
+      userId,
+      sample: true,
+      periodStart: utc(isoDay(7)),
+      periodEnd: utc(isoDay(1)),
+      daysRecorded: 7,
+      language: 'en',
+      summary:
+        'You recorded all 7 days this week, well done. You walked about 7,800 steps a day, close to your 8,000 goal, and reached it on 3 days. Sleep was steady at around 7 hours a night.',
+      insights: [
+        'Your best day was 12,400 steps, so your goal is well within reach.',
+        'Water was below 2,000 ml on 4 of the 7 days.',
+        'Your mood was higher on the days you walked more.',
+      ],
+      actions: [
+        'Add a 10-minute walk after lunch on two weekdays.',
+        'Keep a bottle of water nearby and refill it twice a day.',
+        'Plan an active morning for your quietest day of the week.',
+      ],
+    },
+  });
 }

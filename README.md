@@ -72,6 +72,9 @@ cp .env.example .env        # PowerShell: Copy-Item .env.example .env
 | `APP_WEB_URL` | `http://localhost:8081` | already filled |
 | `MAIL_DRY_RUN` | `true` on your own computer: codes and links are printed in the terminal, no email is sent | optional, add it yourself |
 | `DEMO_MODE` | `true` on your own computer only: demo account with example data (see "Demo account" below) | optional, add it yourself; **never** on UAT or production |
+| `DEEPSEEK_API_KEY` | DeepSeek API key for the AI health report. Without it the AI report says the service is unavailable; everything else works | Ask the Project Manager. **Never** paste it in chat, Git or screenshots |
+| `DEEPSEEK_MODEL` | `deepseek-flash` | already filled |
+| `AI_MONTHLY_BUDGET_USD` | Stop all AI reports for the rest of the month when the estimated DeepSeek cost reaches this (US$) | already filled (`5`) |
 
 Rules for secrets:
 
@@ -136,6 +139,7 @@ Use this for demos, screenshots and testing. No sign-up and no email are needed.
 
 - "Alex": profile and 14 days of steps, sleep, water, meals, mood, energy and weight. Today is only half done (no dinner, sleep or weight), so you can show the check-in live.
 - Two example friends, **Sam** (9-day streak) and **Mia** (4-day streak), and a **Family** group with code `FAMSAM` (Explore > Together).
+- AI consent and one **example** AI report (labelled as an example, not written by the AI), so Explore > AI reports is not empty. The demo account has **no monthly AI limit**; with `DEEPSEEK_API_KEY` set, a live report takes about 5 seconds and costs about US$0.001.
 
 **Good to know:**
 
