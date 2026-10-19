@@ -1,0 +1,199 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Test } from '@nestjs/testing';
+import { JwtService } from '@nestjs/jwt';
+import { ConfigModule } from '@nestjs/config';
+import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { FirebaseService } from '../firebase/firebase.service.js';
+import { WellnessService } from '../health/wellness.service.js';
+import { todayIn } from '../health/streak.js';
+import { UsersController } from '../users/users.controller.js';
+import { addDays } from './ai-summary.js';
+import { AI_CONSENT_VERSION, MONTHLY_REPORTS } from './ai.constants.js';
+import { AiController } from './ai.controller.js';
+import { AiService } from './ai.service.js';
+import { DeepSeekClient } from './deepseek.client.js';
+
+// DeepSeek is never called in tests: this fake answers instead.
+const ANSWER = JSON.stringify({
+  summary: 'A steady week.',
+  insights: ['Good steps.', 'Short sleep on Friday.', 'Water was low.'],
+  actions: ['Walk after lunch.', 'Go to bed earlier on Friday.', 'Carry a bottle.'],
+});
+const fake = {
+  configured: true,
+  chat: vi.fn(async () => ({ content: ANSWER, inputTokens: 1500, outputTokens: 400 })),
+};
+
+describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')('AI reports HTTP and local PostgreSQL', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let jwt: JwtService;
+  let base: string;
+  const users: string[] = [];
+  const today = todayIn('Asia/Hong_Kong');
+
+  beforeAll(async () => {
+    process.loadEnvFile('.env');
+    prisma = new PrismaService();
+    jwt = new JwtService({ secret: 'ai-tests-only' });
+    const module = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ ignoreEnvFile: true }),
+        ThrottlerModule.forRoot([{ ttl: 60_000, limit: 1000 }]),
+      ],
+      controllers: [AiController, UsersController],
+      providers: [
+        AiService,
+        WellnessService,
+        JwtAuthGuard,
+        { provide: DeepSeekClient, useValue: fake },
+        { provide: FirebaseService, useValue: {} },
+        { provide: PrismaService, useValue: prisma },
+        { provide: JwtService, useValue: jwt },
+      ],
+    }).compile();
+    app = module.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    await app.listen(0, '127.0.0.1');
+    base = await app.getUrl();
+  });
+  beforeEach(() => {
+    fake.chat.mockClear();
+    delete process.env.DEMO_MODE;
+  });
+  afterAll(async () => {
+    if (prisma) await prisma.user.deleteMany({ where: { id: { in: users } } });
+    if (app) await app.close();
+    if (prisma) await prisma.$disconnect();
+  });
+
+  async function fixture(birthDate: string | null, recordedDays: number) {
+    const uid = 'ai-test-' + randomUUID();
+    const user = await prisma.user.create({
+      data: {
+        firebaseUid: uid,
+        email: uid + '@example.invalid',
+        profile: { create: { displayName: 'Private Name', birthDate: birthDate ? new Date(birthDate) : null } },
+      },
+    });
+    users.push(user.id);
+    for (let i = 1; i <= recordedDays; i++)
+      await prisma.dailyMetric.create({
+        data: { userId: user.id, date: new Date(`${addDays(today, -i)}T00:00:00Z`), type: 'steps', value: 7000 + i, unit: 'count', source: 'manual' },
+      });
+    const session = await prisma.refreshToken.create({
+      data: { userId: user.id, tokenHash: randomUUID(), deviceIdHash: randomUUID(), platform: 'web', expiresAt: new Date(Date.now() + 86400000) },
+    });
+    return { userId: user.id, email: user.email, token: await jwt.signAsync({ sub: user.id, sid: session.id }) };
+  }
+  const call = (token: string, method: string, path: string, body?: unknown) =>
+    fetch(base + path, {
+      method,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const consent = (token: string) => call(token, 'POST', '/ai/consent', { version: AI_CONSENT_VERSION });
+  const report = (token: string, confirmFewDays?: boolean) =>
+    call(token, 'POST', '/ai/reports', { language: 'en', confirmFewDays });
+
+  it('blocks under-18s and users without a date of birth, even with a direct API call', async () => {
+    const young = await fixture(`${Number(today.slice(0, 4)) - 16}-01-01`, 7);
+    expect(await (await call(young.token, 'GET', '/ai/status')).json()).toMatchObject({ eligibility: 'under18', consent: false });
+    expect((await consent(young.token)).status).toBe(403);
+    expect((await report(young.token)).status).toBe(403);
+    const unknown = await fixture(null, 7);
+    expect((await report(unknown.token)).status).toBe(403);
+    expect(fake.chat).not.toHaveBeenCalled();
+  });
+
+  it('needs consent to the current text version, and withdrawing stops reports', async () => {
+    const adult = await fixture('1990-05-01', 7);
+    expect(await (await report(adult.token)).json()).toMatchObject({ code: 'consent' });
+    expect((await call(adult.token, 'POST', '/ai/consent', { version: 'old' })).status).toBe(400);
+    const status = await (await consent(adult.token)).json();
+    expect(status).toMatchObject({ eligibility: 'adult', consent: true, quota: { limit: MONTHLY_REPORTS, left: MONTHLY_REPORTS }, daysRecorded: 7 });
+    expect((await call(adult.token, 'DELETE', '/ai/consent')).status).toBe(204);
+    expect((await report(adult.token)).status).toBe(403);
+  });
+
+  it('asks before a report from fewer than 7 days, and refuses with no data', async () => {
+    const empty = await fixture('1990-05-01', 0);
+    await consent(empty.token);
+    expect(await (await report(empty.token, true)).json()).toMatchObject({ code: 'noData' });
+
+    const few = await fixture('1990-05-01', 3);
+    await consent(few.token);
+    const asked = await report(few.token);
+    expect(asked.status).toBe(409);
+    expect(await asked.json()).toMatchObject({ code: 'fewDays', daysRecorded: 3 });
+    expect(fake.chat).not.toHaveBeenCalled();
+
+    const done = await report(few.token, true);
+    expect(done.status).toBe(201);
+    expect(await done.json()).toMatchObject({ daysRecorded: 3, summary: 'A steady week.' });
+    expect(await (await call(few.token, 'GET', '/ai/status')).json()).toMatchObject({ quota: { used: 1, left: MONTHLY_REPORTS - 1 } });
+  });
+
+  it('sends only minimised data, saves the report and logs the cost', async () => {
+    const adult = await fixture('1990-05-01', 7);
+    await consent(adult.token);
+    const created = await (await report(adult.token)).json();
+    const sent = JSON.stringify(fake.chat.mock.calls[0]);
+    expect(sent).not.toContain('Private Name');
+    expect(sent).not.toContain(adult.email);
+    expect(sent).not.toContain(adult.userId);
+    expect(sent).not.toContain('1990');
+
+    expect(await (await call(adult.token, 'GET', `/ai/reports/${created.id}`)).json()).toMatchObject({ id: created.id, actions: expect.any(Array) });
+    expect(await (await call(adult.token, 'GET', '/ai/reports')).json()).toHaveLength(1);
+    const usage = await prisma.aiUsage.findMany({ where: { userId: adult.userId } });
+    expect(usage).toMatchObject([{ status: 'ok', inputTokens: 1500, outputTokens: 400 }]);
+
+    const other = await fixture('1990-05-01', 7);
+    expect((await call(other.token, 'GET', `/ai/reports/${created.id}`)).status).toBe(404);
+  });
+
+  it('allows 5 reports a month; the demo account has no limit only in demo mode', async () => {
+    const adult = await fixture('1990-05-01', 7);
+    await consent(adult.token);
+    for (let i = 0; i < MONTHLY_REPORTS; i++) expect((await report(adult.token)).status).toBe(201);
+    const blocked = await report(adult.token);
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toMatchObject({ code: 'quota' });
+
+    process.env.DEMO_MODE = 'true';
+    process.env.DEMO_EMAIL = adult.email;
+    try {
+      expect(await (await call(adult.token, 'GET', '/ai/status')).json()).toMatchObject({ quota: null });
+      expect((await report(adult.token)).status).toBe(201);
+    } finally {
+      delete process.env.DEMO_MODE;
+      delete process.env.DEMO_EMAIL;
+    }
+    expect((await report(adult.token)).status).toBe(429);
+  });
+
+  it('does not use the quota when the AI answer is bad', async () => {
+    const adult = await fixture('1990-05-01', 7);
+    await consent(adult.token);
+    fake.chat.mockResolvedValueOnce({ content: '{"summary":"only this"}', inputTokens: 10, outputTokens: 5 });
+    expect((await report(adult.token)).status).toBe(503);
+    expect(await (await call(adult.token, 'GET', '/ai/status')).json()).toMatchObject({ quota: { used: 0 } });
+    expect(await prisma.aiUsage.findMany({ where: { userId: adult.userId } })).toMatchObject([{ status: 'invalid' }]);
+  });
+
+  it('withdraws AI consent when the date of birth changes to under 18, and exports AI data', async () => {
+    const adult = await fixture('1990-05-01', 7);
+    await consent(adult.token);
+    const birthDate = `${Number(today.slice(0, 4)) - 15}-01-01`;
+    expect((await call(adult.token, 'PUT', '/me/profile', { birthDate })).status).toBe(200);
+    expect(await (await call(adult.token, 'GET', '/ai/status')).json()).toMatchObject({ eligibility: 'under18', consent: false });
+    const exported = await (await call(adult.token, 'GET', '/me/export')).json();
+    expect(exported.aiConsent).toMatchObject({ version: AI_CONSENT_VERSION, withdrawnAt: expect.any(String) });
+    expect(exported).toHaveProperty('aiReports');
+  });
+});

@@ -14,6 +14,7 @@ import {
 import { JwtAuthGuard, type AuthedRequest } from '../auth/jwt-auth.guard.js';
 import { FirebaseService } from '../firebase/firebase.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AI_MIN_AGE } from '../ai/ai.service.js';
 import { ageOn, MIN_AGE } from './age.js';
 import { UpdateProfileDto } from './users.dto.js';
 
@@ -48,6 +49,12 @@ export class UsersController {
         throw new BadRequestException(
           `LiveWellTogether is for people aged ${MIN_AGE} and over`,
         );
+      // A new date of birth under 18 ends the AI consent (SEC-02).
+      if (age < AI_MIN_AGE)
+        await this.prisma.aiConsent.updateMany({
+          where: { userId: request.userId, withdrawnAt: null },
+          data: { withdrawnAt: new Date() },
+        });
     }
     const data = {
       ...dto,
@@ -72,6 +79,9 @@ export class UsersController {
         dailyActivity: true,
         dailyMetrics: true,
         preferences: true,
+        aiConsent: true,
+        aiReports: true,
+        aiUsage: true,
       },
     });
     return {
@@ -81,6 +91,9 @@ export class UsersController {
       dailyActivity: user.dailyActivity,
       dailyMetrics: user.dailyMetrics,
       preferences: user.preferences,
+      aiConsent: user.aiConsent,
+      aiReports: user.aiReports,
+      aiUsage: user.aiUsage,
     };
   }
 
