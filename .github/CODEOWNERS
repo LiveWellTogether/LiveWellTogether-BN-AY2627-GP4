@@ -1,2 +1,5 @@
-﻿# SEC-08: default reviewers
-* @KCZyo @[TO FILL]
+# Default owners
+* @pakli991088 @KCZyo
+
+# Security-sensitive: workflows and CODEOWNERS itself
+/.github/ @KCZyo
