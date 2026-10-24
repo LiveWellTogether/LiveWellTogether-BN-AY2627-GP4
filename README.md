@@ -310,3 +310,17 @@ If Git reports a conflict, open the files, keep the right lines, remove the `<<<
 | `429 Too Many Requests` | Rate limit. Wait one minute |
 | `cd` does not change drive in Command Prompt | Use `cd /d D:\path` |
 | Everything is broken after pulling | `npm install`, `npx prisma generate`, `npx prisma migrate deploy`, build again |
+
+## 11. Running on the production server
+
+The server runs three containers: the API, PostgreSQL and a Caddy reverse proxy. The database has no
+published port, so it is only reachable from the API container.
+
+```bash
+cp .env.example .env.production     # fill it in; never commit it
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml up -d --build
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml run --rm api npx prisma migrate deploy
+```
+
+The full first-time setup, restart, update and rollback steps are in
+[`docs/deploy/server-runbook.md`](docs/deploy/server-runbook.md). HTTPS and HSTS are added by DV-02.
