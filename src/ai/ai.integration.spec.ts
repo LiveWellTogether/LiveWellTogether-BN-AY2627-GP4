@@ -12,6 +12,7 @@ import { WellnessService } from '../health/wellness.service.js';
 import { GroupsService } from '../groups/groups.service.js';
 import { todayIn } from '../health/streak.js';
 import { UsersController } from '../users/users.controller.js';
+import { MailService } from '../mail/mail.service.js';
 import { addDays } from './ai-summary.js';
 import { AI_CONSENT_VERSION, MONTHLY_REPORTS } from './ai.constants.js';
 import { AiController } from './ai.controller.js';
@@ -24,6 +25,7 @@ const ANSWER = JSON.stringify({
   insights: ['Good steps.', 'Short sleep on Friday.', 'Water was low.'],
   actions: ['Walk after lunch.', 'Go to bed earlier on Friday.', 'Carry a bottle.'],
 });
+const mail = { sendAiBudgetAlert: vi.fn(async () => undefined) };
 const fake = {
   configured: true,
   chat: vi.fn(async () => ({ content: ANSWER, inputTokens: 1500, outputTokens: 400 })),
@@ -54,6 +56,7 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')('AI reports HTTP and 
         JwtAuthGuard,
         { provide: DeepSeekClient, useValue: fake },
         { provide: FirebaseService, useValue: {} },
+        { provide: MailService, useValue: mail },
         { provide: PrismaService, useValue: prisma },
         { provide: JwtService, useValue: jwt },
       ],
@@ -99,8 +102,16 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')('AI reports HTTP and 
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   const consent = (token: string) => call(token, 'POST', '/ai/consent', { version: AI_CONSENT_VERSION });
-  const report = (token: string, confirmFewDays?: boolean) =>
-    call(token, 'POST', '/ai/reports', { language: 'en', confirmFewDays });
+  const report = (token: string, confirmFewDays?: boolean, key?: string) =>
+    fetch(base + '/ai/reports', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        ...(key ? { 'Idempotency-Key': key } : {}),
+      },
+      body: JSON.stringify({ language: 'en', confirmFewDays }),
+    });
 
   it('blocks under-18s and users without a date of birth, even with a direct API call', async () => {
     const young = await fixture(`${Number(today.slice(0, 4)) - 16}-01-01`, 7);
@@ -197,5 +208,58 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')('AI reports HTTP and 
     const exported = await (await call(adult.token, 'GET', '/me/export')).json();
     expect(exported.aiConsent).toMatchObject({ version: AI_CONSENT_VERSION, withdrawnAt: expect.any(String) });
     expect(exported).toHaveProperty('aiReports');
+  });
+
+  it('returns the same report for a repeated Idempotency-Key, using the quota once', async () => {
+    const adult = await fixture('1990-05-01', 7);
+    await consent(adult.token);
+    const key = 'press-' + randomUUID();
+    const first = await (await report(adult.token, false, key)).json();
+    const again = await report(adult.token, false, key);
+    expect(again.status).toBe(201);
+    expect((await again.json()).id).toBe(first.id);
+    expect(fake.chat).toHaveBeenCalledTimes(1);
+    expect(await (await call(adult.token, 'GET', '/ai/status')).json()).toMatchObject({ quota: { used: 1 } });
+    expect((await report(adult.token, false, 'bad key!')).status).toBe(400);
+  });
+
+  it('stops calling DeepSeek for a while after 3 failures in a row', async () => {
+    const adult = await fixture('1990-05-01', 7);
+    await consent(adult.token);
+    const breaker = app.get(AiService).breaker;
+    fake.chat.mockRejectedValue(new Error('down'));
+    try {
+      for (let i = 0; i < 3; i++) expect((await report(adult.token)).status).toBe(503);
+      const blocked = await report(adult.token);
+      expect(await blocked.json()).toMatchObject({ code: 'unavailable', reason: 'down' });
+      expect(fake.chat).toHaveBeenCalledTimes(3);
+      expect(await (await call(adult.token, 'GET', '/ai/status')).json()).toMatchObject({ available: false, unavailableReason: 'down', quota: { used: 0 } });
+    } finally {
+      fake.chat.mockReset();
+      fake.chat.mockImplementation(async () => ({ content: ANSWER, inputTokens: 1500, outputTokens: 400 }));
+      breaker.success();
+    }
+  });
+
+  it('sends one budget alert, and stops reports when the budget is used up', async () => {
+    const adult = await fixture('1990-05-01', 7);
+    await consent(adult.token);
+    const spent = await prisma.aiUsage.aggregate({ where: { createdAt: { gte: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)) } }, _sum: { costUsd: true } });
+    const before = spent._sum.costUsd ?? 0;
+    process.env.AI_ALERT_EMAIL = 'team@example.invalid';
+    // Budget just above what is spent: the next report passes 80%, the one after hits 100%.
+    process.env.AI_MONTHLY_BUDGET_USD = String(before + 0.0015);
+    try {
+      expect((await report(adult.token)).status).toBe(201);
+      const alerts = await prisma.aiUsage.count({ where: { status: 'alert', createdAt: { gte: new Date(Date.now() - 60_000) } } });
+      const earlier = await prisma.aiUsage.count({ where: { status: 'alert' } });
+      expect(alerts + earlier).toBeGreaterThan(0);
+      expect((await report(adult.token)).status).toBe(201);
+      const stopped = await report(adult.token);
+      expect(await stopped.json()).toMatchObject({ code: 'unavailable', reason: 'budget' });
+    } finally {
+      delete process.env.AI_MONTHLY_BUDGET_USD;
+      delete process.env.AI_ALERT_EMAIL;
+    }
   });
 });

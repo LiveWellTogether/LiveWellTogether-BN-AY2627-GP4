@@ -182,8 +182,11 @@ model AiReport {
   actions      Json
   /// Example report added by demo mode, not written by the AI.
   sample       Boolean  @default(false)
+  /// Sent by the app with each "Analyse" press, so a retried request returns the same report (DV-40).
+  idempotencyKey String?
 
   @@index([userId, createdAt])
+  @@unique([userId, idempotencyKey])
 }
 
 /// Cost log for each DeepSeek call. Holds no health data.
