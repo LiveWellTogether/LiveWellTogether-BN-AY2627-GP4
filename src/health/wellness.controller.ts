@@ -9,7 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard, type AuthedRequest } from '../auth/jwt-auth.guard.js';
-import { DayQuery, PreferencesDto, SaveMetricsDto } from './wellness.dto.js';
+import { DayQuery, PreferencesDto, SaveMetricsDto, SummaryQuery } from './wellness.dto.js';
 import { WellnessService } from './wellness.service.js';
 
 @Controller()
@@ -29,6 +29,12 @@ export class WellnessController {
   }
   @Get('me/streak') streak(@Req() req: AuthedRequest) {
     return this.wellness.streak(req.userId);
+  }
+  @Get('health/summary') summary(
+    @Req() req: AuthedRequest,
+    @Query() query: SummaryQuery,
+  ) {
+    return this.wellness.summary(req.userId, query.range);
   }
   @Get('me/preferences') preferences(@Req() req: AuthedRequest) {
     return this.wellness.preferences(req.userId);

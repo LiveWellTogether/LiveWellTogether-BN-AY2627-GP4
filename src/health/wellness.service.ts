@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { streakFrom, todayIn } from './streak.js';
 import { calculateScore, METRIC_RULES, type MetricValues } from './score.js';
+import { summarise, summaryWindow, type SummaryRange } from './summary.js';
 import type { PreferencesDto, SaveMetricsDto } from './wellness.dto.js';
 
 export function parseDay(value: string) {
@@ -201,6 +202,32 @@ export class WellnessService {
       today,
     );
   }
+
+  /** Weekly or monthly step totals for the dashboard, in the user time zone. */
+  async summary(userId: string, range: SummaryRange) {
+    const { timeZone } = await this.preferences(userId);
+    const today = todayIn(timeZone);
+    const { from } = summaryWindow(range, today);
+    const fromDate = new Date(`${from}T00:00:00.000Z`);
+    const toDate = new Date(`${today}T00:00:00.000Z`);
+    const [metrics, legacy] = await Promise.all([
+      this.prisma.dailyMetric.findMany({
+        where: { userId, type: 'steps', date: { gte: fromDate, lte: toDate } },
+        orderBy: { date: 'asc' },
+      }),
+      this.prisma.dailyActivity.findMany({
+        where: { userId, date: { gte: fromDate, lte: toDate } },
+        orderBy: { date: 'asc' },
+      }),
+    ]);
+    const stepsByDate = new Map<string, number>();
+    for (const row of legacy)
+      stepsByDate.set(row.date.toISOString().slice(0, 10), row.steps);
+    for (const metric of metrics)
+      stepsByDate.set(metric.date.toISOString().slice(0, 10), metric.value);
+    return summarise(range, today, stepsByDate);
+  }
+
   async preferences(userId: string) {
     return (
       (await this.prisma.userPreference.findUnique({
