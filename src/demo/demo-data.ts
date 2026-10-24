@@ -126,9 +126,17 @@ export async function seedDemo(prisma: PrismaClient, userId: string) {
   for (const id of memberIds)
     await prisma.groupMember.upsert({
       where: { groupId_userId: { groupId: group.id, userId: id } },
-      update: {},
-      create: { groupId: group.id, userId: id },
+      update: { shareStreak: true },
+      create: { groupId: group.id, userId: id, shareStreak: true },
     });
+  // Two example messages from the friends, so the group feed is not empty.
+  await prisma.groupCheer.deleteMany({ where: { groupId: group.id } });
+  await prisma.groupCheer.createMany({
+    data: [
+      { groupId: group.id, fromUserId: memberIds[2], message: 'keep_going', createdAt: new Date(Date.now() - 3 * 3600_000) },
+      { groupId: group.id, fromUserId: memberIds[1], message: 'great_job', createdAt: new Date(Date.now() - 40 * 60_000) },
+    ],
+  });
   await seedAiReport(prisma, userId);
   return { days: DEMO_DAYS, records: rows.length };
 }

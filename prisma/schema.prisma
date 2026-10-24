@@ -26,6 +26,7 @@ model User {
   aiConsent     AiConsent?
   aiReports     AiReport[]
   aiUsage       AiUsage[]
+  groupCheers   GroupCheer[]
 }
 
 /// Canonical units only; the UI converts at the boundary.
@@ -145,6 +146,7 @@ model Group {
   ownerId   String
   createdAt DateTime      @default(now())
   members   GroupMember[]
+  cheers    GroupCheer[]
 }
 
 model GroupMember {
@@ -153,6 +155,8 @@ model GroupMember {
   userId   String
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   joinedAt DateTime @default(now())
+  /// The member chose to show their check-in streak to this group (opt-in, DV-53).
+  shareStreak Boolean @default(false)
 
   @@id([groupId, userId])
   @@index([userId])
@@ -202,4 +206,18 @@ model AiUsage {
   ms           Int      @default(0)
 
   @@index([createdAt])
+}
+
+/// A preset encouragement message sent to a group (DV-53). Only keys from a fixed list, never free text.
+model GroupCheer {
+  id         String   @id @default(uuid())
+  groupId    String
+  group      Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  fromUserId String
+  fromUser   User     @relation(fields: [fromUserId], references: [id], onDelete: Cascade)
+  message    String
+  createdAt  DateTime @default(now())
+
+  @@index([groupId, createdAt])
+  @@index([fromUserId, createdAt])
 }
