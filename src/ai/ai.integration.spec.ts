@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { FirebaseService } from '../firebase/firebase.service.js';
 import { WellnessService } from '../health/wellness.service.js';
+import { GroupsService } from '../groups/groups.service.js';
 import { todayIn } from '../health/streak.js';
 import { UsersController } from '../users/users.controller.js';
 import { addDays } from './ai-summary.js';
@@ -49,6 +50,7 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')('AI reports HTTP and 
       providers: [
         AiService,
         WellnessService,
+        GroupsService,
         JwtAuthGuard,
         { provide: DeepSeekClient, useValue: fake },
         { provide: FirebaseService, useValue: {} },

@@ -13,6 +13,7 @@ import {
 
 import { JwtAuthGuard, type AuthedRequest } from '../auth/jwt-auth.guard.js';
 import { FirebaseService } from '../firebase/firebase.service.js';
+import { GroupsService } from '../groups/groups.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AI_MIN_AGE } from '../ai/ai.service.js';
 import { ageOn, MIN_AGE } from './age.js';
@@ -25,6 +26,7 @@ export class UsersController {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(FirebaseService) private readonly firebase: FirebaseService,
+    @Inject(GroupsService) private readonly groups: GroupsService,
   ) {}
 
   @Get()
@@ -82,6 +84,8 @@ export class UsersController {
         aiConsent: true,
         aiReports: true,
         aiUsage: true,
+        groupMembers: { include: { group: true } },
+        trustedDevices: true,
       },
     });
     return {
@@ -94,6 +98,21 @@ export class UsersController {
       aiConsent: user.aiConsent,
       aiReports: user.aiReports,
       aiUsage: user.aiUsage,
+      groups: user.groupMembers.map((m) => ({
+        name: m.group.name,
+        code: m.group.code,
+        owner: m.group.ownerId === user.id,
+        joinedAt: m.joinedAt,
+      })),
+      // Hashes are left out: they are security values, not information about the user.
+      trustedDevices: user.trustedDevices.map((d) => ({
+        platform: d.platform,
+        browser: d.browser,
+        operatingSystem: d.operatingSystem,
+        modelName: d.modelName,
+        createdAt: d.createdAt,
+        expiresAt: d.expiresAt,
+      })),
     };
   }
 
@@ -103,7 +122,11 @@ export class UsersController {
   async remove(@Req() request: AuthedRequest): Promise<void> {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: request.userId },
+      include: { groupMembers: true },
     });
+    // Leave every group first: the next member becomes owner, and an empty group is deleted.
+    for (const membership of user.groupMembers) await this.groups.leave(user.id, membership.groupId);
+    // Everything else is removed by the cascades on User (checked in privacy.integration.spec.ts).
     await this.prisma.user.delete({ where: { id: user.id } });
     await this.firebase.deleteUser(user.firebaseUid).catch(() => undefined);
   }

@@ -9,6 +9,7 @@ import { HealthController } from './health.controller.js';
 import { WellnessController } from './wellness.controller.js';
 import { WellnessService } from './wellness.service.js';
 import { UsersController } from '../users/users.controller.js';
+import { GroupsService } from '../groups/groups.service.js';
 import { FirebaseService } from '../firebase/firebase.service.js';
 
 describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')(
@@ -27,6 +28,7 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')(
         controllers: [HealthController, WellnessController, UsersController],
         providers: [
           WellnessService,
+          GroupsService,
           {
             provide: FirebaseService,
             useValue: { deleteUser: async () => undefined },
@@ -188,7 +190,8 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')(
       expect(body.dailyMetrics).toHaveLength(2);
       expect(body.preferences.weightUnit).toBe('lb');
       expect(body.refreshTokens).toBeUndefined();
-      expect(body.trustedDevices).toBeUndefined();
+      // Devices are exported for the user to see (DV-73), but never their hashes.
+      expect(JSON.stringify(body.trustedDevices ?? [])).not.toMatch(/Hash/);
     });
     it('saves canonical daily values, is idempotent, and isolates accounts', async () => {
       const a = await fixture(),
