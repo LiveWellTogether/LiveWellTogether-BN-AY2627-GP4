@@ -83,6 +83,12 @@ Rules for secrets:
 - If a secret was shared by mistake, tell the Project Manager so it can be replaced.
 - Port 587 is blocked on some networks. Use 465 with `SMTP_SECURE=true`.
 
+On the server, production values come from the host environment (`.env.production`, loaded by the
+production compose file), never from a committed file. `src/config/production-settings.ts` refuses to
+start when a required value is missing or still looks like an example, so a half-filled deploy fails at
+boot instead of at the first sign-in. Copy `.env.production.example` and follow
+[`docs/deploy/production-checklist.md`](docs/deploy/production-checklist.md).
+
 **No emails while developing:** add `MAIL_DRY_RUN=true` to `.env`. The 2FA code and the reset link are then printed in the terminal instead of being sent.
 
 ## 5. Create the tables

@@ -3,9 +3,12 @@ import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
 
 import { AppModule } from './app.module.js';
+import { assertProductionSettings } from './config/production-settings.js';
 import { demoConfig } from './demo/demo-config.js';
 
 async function bootstrap() {
+  // Secrets come from the host environment; refuse to start with a missing or example value.
+  assertProductionSettings(process.env);
   demoConfig(); // stops here if DEMO_MODE is set on a production server
   const app = await NestFactory.create(AppModule);
   // Behind the reverse proxy, so rate limits and logs use the real client IP, not the proxy.
