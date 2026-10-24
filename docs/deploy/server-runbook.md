@@ -33,6 +33,9 @@ Also: add your SSH key to `~/.ssh/authorized_keys`, set `PasswordAuthentication 
 
 ## 2. Put the code and the settings on the server
 
+On the production server the code is not cloned: the deploy workflow (section 4) uploads it to
+`~/livewell-bn`, so the server needs no GitHub access. Cloning as below is fine for a test server.
+
 ```bash
 git clone https://github.com/LiveWellTogether/LiveWellTogether-BN-AY2627-GP4.git
 cd LiveWellTogether-BN-AY2627-GP4
@@ -61,29 +64,74 @@ docker compose --env-file .env.production -f deploy/docker-compose.prod.yml run 
 Check:
 
 ```bash
-docker compose -f deploy/docker-compose.prod.yml ps          # all three healthy
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml ps   # api and db healthy; proxy has no healthcheck, it only shows Up
 curl -i http://127.0.0.1/                                    # 200 Hello World! through the proxy
 ss -lntp | grep -E ':(80|443|5432)\b'                        # only 80 and 443 on the host
 docker logs --tail 50 livewell-api-1
 ```
 
-## 4. Update, restart, roll back
+Every compose command needs `--env-file .env.production`, because the compose file reads
+`POSTGRES_*`, `API_DOMAIN` and `ACME_EMAIL` from it. Run them from the code folder (`~/livewell-bn`).
+
+## 4. Automatic deploy (GitHub Actions)
+
+`.github/workflows/deploy-production.yml` deploys **main** after CI passes on it, so merging a
+`uat` -> `main` release PR is the approval step. It can also be started by hand: Actions >
+Deploy production > Run workflow.
+
+1. Sends the commit to the server over SSH as a `git archive` (the server holds no GitHub credentials;
+   `.env.production` stays on the server).
+2. Runs `deploy/deploy.sh`: database dump, `build api`, `prisma migrate deploy`, `up -d`, waits for the
+   API healthcheck. If the build or a migration fails, the running containers are left untouched.
+3. Smoke test: `https://<API_DOMAIN>/` must return 200.
+
+GitHub environment `production` (only the `main` branch may deploy):
+
+| Name | Kind | Value |
+|---|---|---|
+| `VPS_HOST` | variable | server IP |
+| `API_DOMAIN` | variable | public API host name |
+| `VPS_SSH_KEY` | secret | private key of the `deploy` user, only for Actions (`no-pty`, no forwarding) |
+| `VPS_KNOWN_HOSTS` | secret | the server's ED25519 host key (`ssh-keyscan -t ed25519 <ip>`), so Actions never trusts a different host |
+
+The free GitHub plan cannot require a reviewer on the environment, so only the PM merges to `main`.
+
+## 5. Manual update, restart, roll back
 
 ```bash
-git pull
-docker compose --env-file .env.production -f deploy/docker-compose.prod.yml up -d --build
-docker compose --env-file .env.production -f deploy/docker-compose.prod.yml run --rm api npx prisma migrate deploy
+cd ~/livewell-bn
+bash deploy/deploy.sh                       # same steps as the workflow, for the code already on the server
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml restart api
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml logs -f api
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml down       # volumes are kept; never use down -v on the server, it deletes the database
 ```
 
-- Restart one service: `... restart api`
-- Stop everything: `... down` (volumes are kept; `down -v` deletes the database - never on the server)
-- Roll back: `git checkout <previous commit>` then repeat the update command. Check the database
-  migration first: Prisma migrations are forward-only, so restore the backup if a migration must be undone.
-- Logs: `docker compose -f deploy/docker-compose.prod.yml logs -f api`
+Roll back: run the workflow by hand on an older commit of main, or revert the change and merge again.
+Prisma migrations are forward-only, so if a migration must be undone, restore the dump taken just
+before that deploy (section 6).
 
-## 5. Follow-ups in other tasks
+## 6. Backups (DV-03)
+
+`deploy/backup.sh` writes `~/backups/livewell-<label>-<time>.sql.gz` (mode 600) and keeps the newest 14
+of each label. It runs nightly from the `deploy` user's crontab and before every deploy (`predeploy`):
+
+```bash
+crontab -l            # 30 3 * * * bash /home/deploy/livewell-bn/deploy/backup.sh nightly >> /home/deploy/backups/backup.log 2>&1
+```
+
+Restore into the running database (stop the API first so nobody writes meanwhile):
+
+```bash
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml stop api
+gunzip -c ~/backups/<file>.sql.gz | docker compose --env-file .env.production -f deploy/docker-compose.prod.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml start api
+```
+
+The dumps are on the same server. Copying them off the server, and a restore drill, are still DV-03 work.
+
+## 7. Follow-ups in other tasks
 
 - HTTPS and HSTS: DV-02, see [`https.md`](https.md).
-- Nightly backup and restore drill: DV-03.
+- Off-site backup copy and restore drill: DV-03.
 - Monitoring and uptime check: DV-06.
 - Production secrets checklist: DV-05.
