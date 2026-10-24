@@ -39,3 +39,5 @@ jobs:
       - run: npm run lint
       - run: npx nest build
       - run: npm test
+      # The prompt evaluation writes reports/ai-eval.md and fails on a regression.
+      - run: npm run eval:ai
