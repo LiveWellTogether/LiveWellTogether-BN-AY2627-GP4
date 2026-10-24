@@ -323,4 +323,5 @@ docker compose --env-file .env.production -f deploy/docker-compose.prod.yml run 
 ```
 
 The full first-time setup, restart, update and rollback steps are in
-[`docs/deploy/server-runbook.md`](docs/deploy/server-runbook.md). HTTPS and HSTS are added by DV-02.
+[`docs/deploy/server-runbook.md`](docs/deploy/server-runbook.md). HTTPS, the domain and HSTS are in
+[`docs/deploy/https.md`](docs/deploy/https.md).

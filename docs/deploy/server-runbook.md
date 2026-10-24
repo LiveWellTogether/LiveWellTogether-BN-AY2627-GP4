@@ -46,6 +46,7 @@ Fill `.env.production` (never commit it). It needs at least:
 - `CORS_ORIGINS` (the real web address only)
 - `SMTP_*` (Gmail app password) and `FIREBASE_*` (service account)
 - `APP_WEB_URL`, `DEEPSEEK_API_KEY`, `AI_MONTHLY_BUDGET_USD`, `AI_ALERT_EMAIL`
+- `API_DOMAIN`, `ACME_EMAIL` (the proxy's certificate; see `https.md`)
 
 Leave `MAIL_DRY_RUN` unset and never set `DEMO_MODE` here.
 
@@ -82,7 +83,7 @@ docker compose --env-file .env.production -f deploy/docker-compose.prod.yml run 
 
 ## 5. Follow-ups in other tasks
 
-- HTTPS and HSTS: DV-02 (replaces the plain `:80` block in `deploy/Caddyfile`).
+- HTTPS and HSTS: DV-02, see [`https.md`](https.md).
 - Nightly backup and restore drill: DV-03.
 - Monitoring and uptime check: DV-06.
 - Production secrets checklist: DV-05.

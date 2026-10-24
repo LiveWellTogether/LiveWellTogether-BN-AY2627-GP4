@@ -1,6 +1,11 @@
-# DV-01 baseline: plain HTTP on port 80, reverse proxy to the API.
-# DV-02 replaces this block with the real domain and automatic HTTPS.
-:80 {
+# DV-02: HTTPS for the API.
+# Caddy gets and renews a Let's Encrypt certificate for API_DOMAIN on its own,
+# and redirects http:// to https:// automatically.
+{
+	email {$ACME_EMAIL}
+}
+
+{$API_DOMAIN} {
 	encode gzip
 	reverse_proxy api:3000
 }
