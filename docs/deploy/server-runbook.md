@@ -95,6 +95,8 @@ GitHub environment `production` (only the `main` branch may deploy):
 | `VPS_KNOWN_HOSTS` | secret | the server's ED25519 host key (`ssh-keyscan -t ed25519 <ip>`), so Actions never trusts a different host |
 
 The free GitHub plan cannot require a reviewer on the environment, so only the PM merges to `main`.
+Admin bypass is off, so not even an org owner can deploy another branch. If two merges land close
+together, the older run skips itself and only the newest `main` is deployed.
 
 ## 5. Manual update, restart, roll back
 
@@ -119,12 +121,16 @@ of each label. It runs nightly from the `deploy` user's crontab and before every
 crontab -l            # 30 3 * * * bash /home/deploy/livewell-bn/deploy/backup.sh nightly >> /home/deploy/backups/backup.log 2>&1
 ```
 
-Restore into the running database (stop the API first so nobody writes meanwhile):
+Restore (stop the API first so nobody writes meanwhile). The dump recreates every table, so the
+current schema is emptied first; take a fresh dump before you start, and stop at the first error:
 
 ```bash
-docker compose --env-file .env.production -f deploy/docker-compose.prod.yml stop api
-gunzip -c ~/backups/<file>.sql.gz | docker compose --env-file .env.production -f deploy/docker-compose.prod.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-docker compose --env-file .env.production -f deploy/docker-compose.prod.yml start api
+C="docker compose --env-file .env.production -f deploy/docker-compose.prod.yml"
+bash deploy/backup.sh before-restore
+$C stop api
+$C exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"'
+gunzip -c ~/backups/<file>.sql.gz | $C exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+$C start api
 ```
 
 The dumps are on the same server. Copying them off the server, and a restore drill, are still DV-03 work.
