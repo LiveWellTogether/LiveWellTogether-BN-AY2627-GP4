@@ -1,0 +1,56 @@
+name: Deploy production
+
+# Runs after CI passes on main, i.e. after the PM merges a uat -> main release PR.
+# It can also be started by hand (Actions > Deploy production > Run workflow) to redeploy main.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time; a newer one waits instead of cancelling a deploy halfway.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    # The environment only accepts main and holds the server key (VPS_SSH_KEY, VPS_KNOWN_HOSTS).
+    environment:
+      name: production
+      url: https://${{ vars.API_DOMAIN }}/
+    env:
+      TARGET: deploy@${{ vars.VPS_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: SSH key and pinned host key
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      # The server holds no GitHub credentials: the code is sent over SSH as an archive.
+      # .env.production and anything not in Git stay on the server.
+      - name: Upload code
+        run: |
+          git archive --format=tar HEAD | ssh -o StrictHostKeyChecking=yes "$TARGET" \
+            "cd ~/livewell-bn && find . -mindepth 1 -maxdepth 1 ! -name .env.production -exec rm -rf {} + && tar -xf - && echo '${{ github.event.workflow_run.head_sha || github.sha }}' > REVISION"
+
+      - name: Back up, build, migrate, restart
+        run: ssh -o StrictHostKeyChecking=yes "$TARGET" "bash ~/livewell-bn/deploy/deploy.sh"
+
+      - name: Smoke test over HTTPS
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 6 --retry-all-errors "https://${{ vars.API_DOMAIN }}/"
