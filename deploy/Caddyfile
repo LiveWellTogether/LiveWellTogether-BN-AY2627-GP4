@@ -1,0 +1,6 @@
+# DV-01 baseline: plain HTTP on port 80, reverse proxy to the API.
+# DV-02 replaces this block with the real domain and automatic HTTPS.
+:80 {
+	encode gzip
+	reverse_proxy api:3000
+}
