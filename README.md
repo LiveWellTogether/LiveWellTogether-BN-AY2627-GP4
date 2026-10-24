@@ -194,6 +194,12 @@ Remove-Item Env:RUN_DEVICE_DB_TESTS
 Only the fixture users are removed after the tests. Ordinary `npm test` skips these database tests.
 | `GET /me`, `PUT /me/profile`, `GET /me/export`, `DELETE /me` | yes | profile, privacy centre |
 | `PUT /health/daily`, `GET /health/daily` | yes | upload and list daily steps |
+| `GET /health/summary?range=week\|month` | yes | step total, daily average and best day for the range |
+
+`GET /health/summary` ends today in the user time zone and returns `range`, `from`, `to`, `days`,
+`daysRecorded`, `totalSteps`, `dailyAverage` (total divided by the number of days in the range),
+`bestDay` and the per-day `series`. It reads both the metrics table and the legacy daily rows, so an
+older account gets the same answer. `range` accepts only `week` (7 days) or `month` (30 days).
 
 ## 9. How we work with Git
 

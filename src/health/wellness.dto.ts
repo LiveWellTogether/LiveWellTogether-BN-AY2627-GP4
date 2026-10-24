@@ -12,10 +12,15 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { METRIC_RULES, type MetricType } from './score.js';
+import { SUMMARY_DAYS, type SummaryRange } from './summary.js';
 
 export class DayQuery {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   date!: string;
+}
+export class SummaryQuery {
+  @IsIn(Object.keys(SUMMARY_DAYS))
+  range!: SummaryRange;
 }
 export class MetricDto {
   @IsIn(Object.keys(METRIC_RULES))

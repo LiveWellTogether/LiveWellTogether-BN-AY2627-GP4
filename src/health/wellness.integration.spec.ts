@@ -11,6 +11,7 @@ import { WellnessService } from './wellness.service.js';
 import { UsersController } from '../users/users.controller.js';
 import { GroupsService } from '../groups/groups.service.js';
 import { FirebaseService } from '../firebase/firebase.service.js';
+import { todayIn } from './streak.js';
 
 describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')(
   'wellness HTTP and local PostgreSQL',
@@ -452,6 +453,70 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')(
         day.score.changes.find((c: { id: string }) => c.id === 'activity')
           .difference,
       ).toBe(50);
+    });
+    it('summarises the week and the month from metrics and legacy rows', async () => {
+      const a = await fixture();
+      const b = await fixture();
+      const today = todayIn('Asia/Hong_Kong');
+      const daysAgo = (days: number) => {
+        const date = new Date(`${today}T00:00:00.000Z`);
+        date.setUTCDate(date.getUTCDate() - days);
+        return date.toISOString().slice(0, 10);
+      };
+      for (const [date, value] of [
+        [daysAgo(1), 6000],
+        [daysAgo(3), 2000],
+      ] as const)
+        expect(
+          (
+            await request(a.token, '/health/metrics', {
+              date,
+              source: 'manual',
+              metrics: [{ type: 'steps', value }],
+            })
+          ).status,
+        ).toBe(200);
+      await prisma.dailyActivity.create({
+        data: {
+          userId: a.userId,
+          date: new Date(`${daysAgo(2)}T00:00:00.000Z`),
+          steps: 1000,
+          source: 'device',
+        },
+      });
+      await request(b.token, '/health/metrics', {
+        date: daysAgo(1),
+        source: 'manual',
+        metrics: [{ type: 'steps', value: 99999 }],
+      });
+
+      const week = await (
+        await request(a.token, '/health/summary?range=week')
+      ).json();
+      expect(week).toMatchObject({
+        range: 'week',
+        to: today,
+        days: 7,
+        daysRecorded: 3,
+        totalSteps: 9000,
+        dailyAverage: Math.round(9000 / 7),
+        bestDay: { date: daysAgo(1), steps: 6000 },
+      });
+      expect(week.series).toHaveLength(7);
+
+      const month = await (
+        await request(a.token, '/health/summary?range=month')
+      ).json();
+      expect(month.days).toBe(30);
+      expect(month.totalSteps).toBe(9000);
+
+      for (const suffix of ['', '?range=year', '?range=WEEK'])
+        expect(
+          (await request(a.token, '/health/summary' + suffix)).status,
+        ).toBe(400);
+      expect(
+        (await fetch(base + '/health/summary?range=week')).status,
+      ).toBe(401);
     });
   },
 );
