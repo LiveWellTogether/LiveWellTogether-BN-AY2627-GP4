@@ -8,9 +8,19 @@ import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { FirebaseModule } from './firebase/firebase.module.js';
 import { HealthController } from './health/health.controller.js';
+import { WellnessController } from './health/wellness.controller.js';
+import { WellnessService } from './health/wellness.service.js';
 import { MailModule } from './mail/mail.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { UsersController } from './users/users.controller.js';
+import { RecipesController } from './recipes/recipes.controller.js';
+import { RecipesService } from './recipes/recipes.service.js';
+import { GroupsController } from './groups/groups.controller.js';
+import { GroupsService } from './groups/groups.service.js';
+import { DemoService } from './demo/demo.service.js';
+import { AiController } from './ai/ai.controller.js';
+import { AiService } from './ai/ai.service.js';
+import { DeepSeekClient } from './ai/deepseek.client.js';
 
 @Module({
   imports: [
@@ -22,7 +32,24 @@ import { UsersController } from './users/users.controller.js';
     MailModule,
     AuthModule,
   ],
-  controllers: [AppController, UsersController, HealthController],
-  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [
+    AppController,
+    UsersController,
+    HealthController,
+    WellnessController,
+    RecipesController,
+    GroupsController,
+    AiController,
+  ],
+  providers: [
+    AppService,
+    WellnessService,
+    RecipesService,
+    GroupsService,
+    DemoService,
+    AiService,
+    DeepSeekClient,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}

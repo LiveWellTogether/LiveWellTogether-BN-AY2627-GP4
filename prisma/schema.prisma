@@ -20,9 +20,44 @@ model User {
   emailOtps     EmailOtp[]
   refreshTokens RefreshToken[]
   dailyActivity DailyActivity[]
+  dailyMetrics  DailyMetric[]
+  preferences   UserPreference?
+  groupMembers  GroupMember[]
+  aiConsent     AiConsent?
+  aiReports     AiReport[]
+  aiUsage       AiUsage[]
+  groupCheers   GroupCheer[]
+}
+
+/// Canonical units only; the UI converts at the boundary.
+model DailyMetric {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date           DateTime @db.Date
+  type           String
+  value          Float
+  unit           String
+  source         String
+  manualOverride Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, date, type])
+}
+
+model UserPreference {
+  userId       String @id
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weightUnit   String @default("kg")
+  heightUnit   String @default("cm")
+  distanceUnit String @default("km")
+  timeFormat   String @default("24")
+  timeZone     String @default("Asia/Hong_Kong")
 }
 
 model Profile {
+  avatarDataUrl   String?
+  displayName     String?
   userId          String   @id
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   birthDate       DateTime? @db.Date
@@ -39,6 +74,9 @@ model Profile {
 
 /// A device that has passed email 2FA. Phone: expiresAt is null (never expires). Web: 30 days.
 model TrustedDevice {
+  browser         String?
+  operatingSystem String?
+  modelName       String?
   id             String    @id @default(uuid())
   userId         String
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -52,6 +90,9 @@ model TrustedDevice {
 
 /// One-time 2FA code sent by email. Only a hash of the code is stored.
 model EmailOtp {
+  browser         String?
+  operatingSystem String?
+  modelName       String?
   id           String    @id @default(uuid())
   userId       String
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -94,4 +135,89 @@ model DailyActivity {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, date])
+}
+
+/// Together: a small group of friends or family who see each other's check-in streak.
+/// Only the display name and streak are shared, never health records.
+model Group {
+  id        String        @id @default(uuid())
+  name      String
+  code      String        @unique
+  ownerId   String
+  createdAt DateTime      @default(now())
+  members   GroupMember[]
+  cheers    GroupCheer[]
+}
+
+model GroupMember {
+  groupId  String
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime @default(now())
+  /// The member chose to show their check-in streak to this group (opt-in, DV-53).
+  shareStreak Boolean @default(false)
+
+  @@id([groupId, userId])
+  @@index([userId])
+}
+
+/// AI health report consent (SEC-02). AI stays off until the user agrees to the current version.
+model AiConsent {
+  userId      String    @id
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version     String
+  givenAt     DateTime  @default(now())
+  withdrawnAt DateTime?
+}
+
+/// One AI health report. Only the AI answer is stored, not the numbers that were sent.
+model AiReport {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  periodStart  DateTime @db.Date
+  periodEnd    DateTime @db.Date
+  daysRecorded Int
+  language     String
+  summary      String
+  insights     Json
+  actions      Json
+  /// Example report added by demo mode, not written by the AI.
+  sample       Boolean  @default(false)
+  /// Sent by the app with each "Analyse" press, so a retried request returns the same report (DV-40).
+  idempotencyKey String?
+
+  @@index([userId, createdAt])
+  @@unique([userId, idempotencyKey])
+}
+
+/// Cost log for each DeepSeek call. Holds no health data.
+model AiUsage {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  status       String
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  costUsd      Float    @default(0)
+  ms           Int      @default(0)
+
+  @@index([createdAt])
+}
+
+/// A preset encouragement message sent to a group (DV-53). Only keys from a fixed list, never free text.
+model GroupCheer {
+  id         String   @id @default(uuid())
+  groupId    String
+  group      Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  fromUserId String
+  fromUser   User     @relation(fields: [fromUserId], references: [id], onDelete: Cascade)
+  message    String
+  createdAt  DateTime @default(now())
+
+  @@index([groupId, createdAt])
+  @@index([fromUserId, createdAt])
 }

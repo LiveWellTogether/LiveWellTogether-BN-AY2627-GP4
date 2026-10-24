@@ -70,12 +70,24 @@ cp .env.example .env        # PowerShell: Copy-Item .env.example .env
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Gmail SMTP: host `smtp.gmail.com`, port `465`, secure `true`, a Gmail **App Password** | Ask the Project Manager, or use your own Gmail (turn on 2-Step Verification, then create an App Password) |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Firebase service account | Firebase console > Project settings > Service accounts > Generate new private key. Keep the key in quotes with `\n` for line breaks |
 | `APP_WEB_URL` | `http://localhost:8081` | already filled |
+| `MAIL_DRY_RUN` | `true` on your own computer: codes and links are printed in the terminal, no email is sent | optional, add it yourself |
+| `DEMO_MODE` | `true` on your own computer only: demo account with example data (see "Demo account" below) | optional, add it yourself; **never** on UAT or production |
+| `DEEPSEEK_API_KEY` | DeepSeek API key for the AI health report. Without it the AI report says the service is unavailable; everything else works | Ask the Project Manager. **Never** paste it in chat, Git or screenshots |
+| `DEEPSEEK_MODEL` | `deepseek-flash` | already filled |
+| `AI_MONTHLY_BUDGET_USD` | Stop all AI reports for the rest of the month when the estimated DeepSeek cost reaches this (US$) | already filled (`5`) |
+| `AI_ALERT_EMAIL` | Email that gets one alert a month when AI spending passes 80% of the budget | optional; the team or PM email |
 
 Rules for secrets:
 
 - Never put `.env`, the service account file or any password in Git, in screenshots or in chat groups.
 - If a secret was shared by mistake, tell the Project Manager so it can be replaced.
 - Port 587 is blocked on some networks. Use 465 with `SMTP_SECURE=true`.
+
+On the server, production values come from the host environment (`.env.production`, loaded by the
+production compose file), never from a committed file. `src/config/production-settings.ts` refuses to
+start when a required value is missing or still looks like an example, so a half-filled deploy fails at
+boot instead of at the first sign-in. Copy `.env.production.example` and follow
+[`docs/deploy/production-checklist.md`](docs/deploy/production-checklist.md).
 
 **No emails while developing:** add `MAIL_DRY_RUN=true` to `.env`. The 2FA code and the reset link are then printed in the terminal instead of being sent.
 
@@ -108,17 +120,67 @@ Stop it with `Ctrl+C`. After changing code, build and start again.
 
 Then start the front end (see the FN repository README). The web app calls this API at `http://localhost:3000`.
 
+### Demo account (your own computer only)
+
+Use this for demos, screenshots and testing. No sign-up and no email are needed.
+
+| | |
+|---|---|
+| Email | `demo@example.com` |
+| Password | `Demo2026!` |
+| 2FA code | filled in by the app |
+
+**Set up (once):**
+
+1. Open `.env` in the BN folder and add these two lines at the end:
+
+   ```
+   DEMO_MODE=true
+   MAIL_DRY_RUN=true
+   ```
+
+2. Start the API (`npx nest build`, then `node dist/main.js`). You should see `DEMO_MODE is on (this computer only)`.
+3. Start the web app (FN README) and log in with the demo account. The 2FA code is already filled in: press **Verify**.
+
+**What you get** every time the API starts:
+
+- "Alex": profile and 14 days of steps, sleep, water, meals, mood, energy and weight. Today is only half done (no dinner, sleep or weight), so you can show the check-in live.
+- Two example friends, **Sam** (9-day streak) and **Mia** (4-day streak), and a **Family** group with code `FAMSAM` (Explore > Together).
+- AI consent and one **example** AI report (labelled as an example, not written by the AI), so Explore > AI reports is not empty. The demo account has **no monthly AI limit**; with `DEEPSEEK_API_KEY` set, a live report takes about 5 seconds and costs about US$0.001.
+
+**Good to know:**
+
+- Restarting the API resets the demo data to the start. Anything you entered during a demo is replaced.
+- Only the demo account and the two example friends change. Other accounts still get the 2FA code by email (or in the terminal with `MAIL_DRY_RUN=true`).
+- The API refuses to start with `DEMO_MODE=true` and `NODE_ENV=production`. **Never** add `DEMO_MODE` on the UAT or production server.
+- If the log says "no Firebase account for demo@example.com", the demo account was removed from Firebase. Sign it up once in the app with the email and password above, then restart the API.
+
 ## 7. Check your work
 
 ```bash
-npm test            # unit tests
+npm test            # unit and HTTP integration tests (requires the migrated PostgreSQL database)
 npx oxlint src/     # lint
 npx nest build      # must build without errors
 ```
 
+The integration tests use fake Firebase and mail services, but exercise the real HTTP routes and PostgreSQL-backed Prisma service. Start the local database and run `npx prisma migrate deploy` before running tests. CI provisions PostgreSQL 16 and applies migrations automatically.
+
 All three must pass before you open a pull request.
 
+The AI prompt has its own harness: `npm run eval:ai` runs 30 made-up profiles (normal, extreme, missing
+data, child-age edge and very low intake) with a mocked model, writes `reports/ai-eval.md` and fails when
+the JSON shape, item count, length, language or banned wording breaks. CI runs it after the tests, so a
+prompt change that breaks the contract turns the pull request red.
+
 ## 8. Endpoints
+
+Daily wellness additions (DV-22/24/26/28): authenticated `GET /health/day?date=YYYY-MM-DD`, `PUT /health/metrics`, `GET /me/preferences`, `PUT /me/preferences`. DailyMetric values use canonical units (count, min, h, ml, kg, category/rating). The metric request contains `date`, `source: manual|device`, `metrics: [{type, value}]` and optional `overrideDevice`. Device values take precedence; manual replacement requires explicit override. Later device uploads preserve that override. Dates, values and account ownership are validated. Preferences affect display only.
+
+Apply the additive migration with `npx prisma migrate deploy` and regenerate with `npx prisma generate` (stop the API first if Windows locks the engine DLL). The old daily upload endpoint remains compatible. Export includes metrics and preferences; deleting a user cascades to both tables.
+
+The score engine is `prototype-v1`: activity 40, hydration 20, nutrition 20, sleep/mood 20; missing components are reweighted. Its constants are provisional product settings documented in `src/health/score.ts`, not clinical guidance. `/health/day` returns the current score, component contributions and yesterday's changes.
+
+To run the opt-in local PostgreSQL/HTTP wellness tests, set `$env:RUN_WELLNESS_DB_TESTS='1'`, run `npx vitest run src/health/wellness.integration.spec.ts`, then `Remove-Item Env:RUN_WELLNESS_DB_TESTS`. Tests create and clean up isolated fixture users only.
 
 | Method and path | Needs sign-in | Purpose |
 |---|---|---|
@@ -126,9 +188,29 @@ All three must pass before you open a pull request.
 | `POST /auth/2fa/verify` | no | check the emailed code, returns tokens |
 | `POST /auth/refresh` | no (refresh token in body) | new tokens (old refresh token stops working) |
 | `POST /auth/logout`, `POST /auth/logout-all` | token for logout-all | sign out |
+| `GET /auth/devices` | access token | list this account's unexpired trusted devices; marks the current device |
+| `DELETE /auth/devices/:id` | access token | remove an owned trusted device and revoke its sessions and pending 2FA codes |
 | `POST /auth/forgot-password` | no | sends the reset email; always answers 204 |
+
+Access tokens are tied to a database session (`sid`). Removing a device or signing out everywhere invalidates its access and refresh tokens immediately. Tokens issued by older API versions without `sid` require a refresh or a new sign-in. Device labels now include browser major version and OS, or native OS/model. The labels survive 2FA and are refreshed at sign-in; current web records are also enriched when listed. Unknown clients fall back to generic labels. Raw user agents, location and last-seen time are not stored. Labels are descriptive only; trust still uses the hashed device ID.
+
+Device-management integration tests use isolated fixture users in the local PostgreSQL database, with Firebase and mail mocked. With Docker DB running and `.env` configured, run in PowerShell:
+
+```powershell
+$env:RUN_DEVICE_DB_TESTS='1'
+npx vitest run src/auth/device-sessions.integration.spec.ts
+Remove-Item Env:RUN_DEVICE_DB_TESTS
+```
+
+Only the fixture users are removed after the tests. Ordinary `npm test` skips these database tests.
 | `GET /me`, `PUT /me/profile`, `GET /me/export`, `DELETE /me` | yes | profile, privacy centre |
 | `PUT /health/daily`, `GET /health/daily` | yes | upload and list daily steps |
+| `GET /health/summary?range=week\|month` | yes | step total, daily average and best day for the range |
+
+`GET /health/summary` ends today in the user time zone and returns `range`, `from`, `to`, `days`,
+`daysRecorded`, `totalSteps`, `dailyAverage` (total divided by the number of days in the range),
+`bestDay` and the per-day `series`. It reads both the metrics table and the legacy daily rows, so an
+older account gets the same answer. `range` accepts only `week` (7 days) or `month` (30 days).
 
 ## 9. How we work with Git
 
@@ -245,3 +327,18 @@ If Git reports a conflict, open the files, keep the right lines, remove the `<<<
 | `429 Too Many Requests` | Rate limit. Wait one minute |
 | `cd` does not change drive in Command Prompt | Use `cd /d D:\path` |
 | Everything is broken after pulling | `npm install`, `npx prisma generate`, `npx prisma migrate deploy`, build again |
+
+## 11. Running on the production server
+
+The server runs three containers: the API, PostgreSQL and a Caddy reverse proxy. The database has no
+published port, so it is only reachable from the API container.
+
+```bash
+cp .env.example .env.production     # fill it in; never commit it
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml up -d --build
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml run --rm api npx prisma migrate deploy
+```
+
+The full first-time setup, restart, update and rollback steps are in
+[`docs/deploy/server-runbook.md`](docs/deploy/server-runbook.md). HTTPS, the domain and HSTS are in
+[`docs/deploy/https.md`](docs/deploy/https.md).
