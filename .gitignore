@@ -7,6 +7,9 @@ build/
 .expo/
 web-build/
 
+# generated evaluation reports
+reports/
+
 # environment (never commit secrets)
 .env
 .env.*

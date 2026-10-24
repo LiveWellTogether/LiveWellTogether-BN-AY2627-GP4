@@ -167,6 +167,11 @@ The integration tests use fake Firebase and mail services, but exercise the real
 
 All three must pass before you open a pull request.
 
+The AI prompt has its own harness: `npm run eval:ai` runs 30 made-up profiles (normal, extreme, missing
+data, child-age edge and very low intake) with a mocked model, writes `reports/ai-eval.md` and fails when
+the JSON shape, item count, length, language or banned wording breaks. CI runs it after the tests, so a
+prompt change that breaks the contract turns the pull request red.
+
 ## 8. Endpoints
 
 Daily wellness additions (DV-22/24/26/28): authenticated `GET /health/day?date=YYYY-MM-DD`, `PUT /health/metrics`, `GET /me/preferences`, `PUT /me/preferences`. DailyMetric values use canonical units (count, min, h, ml, kg, category/rating). The metric request contains `date`, `source: manual|device`, `metrics: [{type, value}]` and optional `overrideDevice`. Device values take precedence; manual replacement requires explicit override. Later device uploads preserve that override. Dates, values and account ownership are validated. Preferences affect display only.
