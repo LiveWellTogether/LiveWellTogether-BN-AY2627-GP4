@@ -217,11 +217,13 @@ AI health reports (DV-34..42) are `GET /ai/status`, `POST /ai/consent`, `DELETE 
 one of them needs consent to the current text version and an age of 18 or over. `POST /ai/reports`
 takes `{ language: "en" | "zh-Hant", confirmFewDays?: boolean }`.
 
-A press that would ask the AI the same question as an earlier report — same seven-day period, same
-numbers, same language — returns that earlier report with `reused: true` and spends no quota credit
-(DV-42). Data that changed, or a different language, spends one credit and returns `reused: false`.
-`reused` is therefore "this answer cost you nothing". Because the period is part of the question, the
-same numbers asked about a later week count as a new analysis. Also send an `Idempotency-Key` header
+A press that would ask the AI the same question as an earlier report - same seven-day period, same
+numbers - returns that earlier report with `reused: true` and spends no quota credit (DV-42). Data
+that changed spends one credit and returns `reused: false`, so `reused` means "this answer cost you
+nothing". The language is **not** part of the question: switching the app language shows the report
+that already exists, written in the language it was made in, and `language` in the response says
+which one that is, so the app can label it. Because the period is part of the question, the same
+numbers asked about a later week count as a new analysis. Also send an `Idempotency-Key` header
 (8 to 64 letters, digits or dashes) with each press: a retried request with the same key returns the
 same report instead of spending a second credit (DV-40).
 

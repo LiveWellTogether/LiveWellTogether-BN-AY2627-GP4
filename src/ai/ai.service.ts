@@ -239,10 +239,11 @@ export class AiService {
 
       // Nothing new since an earlier report: show that one and spend nothing (DV-42). Checked before
       // the few-days question, the quota and the service check, because none of them apply here.
+      // The language is not part of the fingerprint: a language switch shows the report we already
+      // have, in the language it was made in, instead of charging for the same week twice.
       const fingerprint = analysisFingerprint({
         periodStart: built.periodStart,
         periodEnd: built.periodEnd,
-        language,
         summary: built.summary,
       });
       const saved = await this.savedFor(userId, fingerprint);

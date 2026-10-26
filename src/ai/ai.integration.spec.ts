@@ -305,27 +305,31 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')('AI reports HTTP and 
     expect(await prisma.aiUsage.count({ where: { userId: adult.userId, status: 'ok' } })).toBe(1);
   });
 
-  it('spends a new credit when the data or the language changes, and reuses again when it goes back', async () => {
+  it('spends a new credit when the data changes, and none when only the language changes', async () => {
     const adult = await fixture('1990-05-01', 7);
     await consent(adult.token);
     const english = await (await report(adult.token)).json();
+
+    // Same numbers in another language: the report we already have, still written in English, and
+    // the response says which language that is so the app can label it.
+    const chinese = await report(adult.token, false, undefined, 'zh-Hant');
+    expect(chinese.status).toBe(201);
+    expect(await chinese.json()).toMatchObject({ id: english.id, language: 'en', reused: true });
+    expect(fake.chat).toHaveBeenCalledTimes(1);
+    expect(await quota(adult.token)).toMatchObject({ used: 1 });
 
     await changeSteps(adult.userId, 7500);
     const changed = await (await report(adult.token)).json();
     expect(changed.id).not.toBe(english.id);
     expect(changed.reused).toBe(false);
+    expect(fake.chat).toHaveBeenCalledTimes(2);
 
-    // Same numbers in another language is a different question, so it is a new report.
-    const chinese = await (await report(adult.token, false, undefined, 'zh-Hant')).json();
-    expect(chinese.id).not.toBe(changed.id);
-    expect(fake.chat).toHaveBeenCalledTimes(3);
-
-    // Back to the earlier data and language: the report from then is still the right answer.
+    // Back to the earlier data: the report from then is still the right answer.
     await changeSteps(adult.userId, 7001);
     const back = await (await report(adult.token)).json();
     expect(back).toMatchObject({ id: english.id, reused: true });
-    expect(fake.chat).toHaveBeenCalledTimes(3);
-    expect(await quota(adult.token)).toMatchObject({ used: 3 });
+    expect(fake.chat).toHaveBeenCalledTimes(2);
+    expect(await quota(adult.token)).toMatchObject({ used: 2 });
   });
 
   it('shows the saved report even when this month has no credits left', async () => {

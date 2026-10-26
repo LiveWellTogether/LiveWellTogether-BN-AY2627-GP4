@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import type { AiSummary } from './ai-summary.js';
-import type { AiLanguage } from './ai.constants.js';
 
 /**
  * Everything an AI report is made from, as far as freshness is concerned (DV-42).
@@ -8,11 +7,14 @@ import type { AiLanguage } from './ai.constants.js';
  * The period is part of it because "the same data" only means the same report while the report
  * still covers the same seven days: one day later the window has moved, so the user is asking a
  * different question.
+ *
+ * The language is deliberately **not** part of it. Switching the app language must not cost the user
+ * a second credit for the same week, so a switch shows the report we already have - written in the
+ * language it was made in, which the response reports in `language` so the client can label it.
  */
 export type AnalysisInput = {
   periodStart: string;
   periodEnd: string;
-  language: AiLanguage;
   summary: AiSummary;
 };
 
@@ -31,12 +33,8 @@ function canonical(value: unknown): string {
 }
 
 /**
- * Fingerprint of one analysis request. Two presses with the same data, period and language give
- * the same fingerprint, so the second one can show the saved report instead of spending a credit.
- *
- * The language is included on purpose: the wording of the report depends on it, and handing an
- * English report to a Chinese request would be wrong. Changing the language is therefore a new
- * analysis even when the numbers are the same.
+ * Fingerprint of one analysis request. Two presses with the same data and period give the same
+ * fingerprint, so the second one can show the saved report instead of spending a credit.
  */
 export function analysisFingerprint(input: AnalysisInput): string {
   return createHash('sha256').update(canonical(input)).digest('hex');

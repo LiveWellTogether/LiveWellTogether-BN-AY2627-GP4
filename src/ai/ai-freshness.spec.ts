@@ -12,13 +12,17 @@ const profile = { age: 30, stepGoal: 8000, mainGoal: 'keep_fit' };
 
 function input(over: Partial<AnalysisInput> = {}): AnalysisInput {
   const built = buildSummary(rows, TODAY, profile);
-  return { periodStart: built.periodStart, periodEnd: built.periodEnd, language: 'en', summary: built.summary, ...over };
+  return { periodStart: built.periodStart, periodEnd: built.periodEnd, summary: built.summary, ...over };
 }
 
 describe('analysis fingerprint', () => {
-  it('is the same for the same data, period and language', () => {
+  it('is the same for the same data and period', () => {
     expect(analysisFingerprint(input())).toBe(analysisFingerprint(input()));
     expect(analysisFingerprint(input())).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('has no language in the input, so switching the app language costs no credit', () => {
+    expect(Object.keys(input()).sort()).toEqual(['periodEnd', 'periodStart', 'summary']);
   });
 
   it('does not depend on the order of keys in the summary', () => {
@@ -39,10 +43,6 @@ describe('analysis fingerprint', () => {
     const more = [...rows, { date: '2026-10-14', type: 'steps', value: 5000 }];
     const built = buildSummary(more, TODAY, profile);
     expect(analysisFingerprint(input({ summary: built.summary }))).not.toBe(analysisFingerprint(input()));
-  });
-
-  it('changes when the language changes, because the wording of the report does', () => {
-    expect(analysisFingerprint(input({ language: 'zh-Hant' }))).not.toBe(analysisFingerprint(input()));
   });
 
   it('changes when the period moves, even when every day entry is identical', () => {
