@@ -5,12 +5,18 @@ import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import { assertProductionSettings } from './config/production-settings.js';
 import { demoConfig } from './demo/demo-config.js';
+import { ErrorReporter } from './monitoring/error-reporter.js';
+import { AllExceptionsFilter } from './monitoring/exception.filter.js';
+import { SafeLogger } from './monitoring/safe-logger.js';
 
 async function bootstrap() {
   // Secrets come from the host environment; refuse to start with a missing or example value.
   assertProductionSettings(process.env);
   demoConfig(); // stops here if DEMO_MODE is set on a production server
-  const app = await NestFactory.create(AppModule);
+  // Every log line goes through SafeLogger, which removes emails, tokens and codes.
+  const app = await NestFactory.create(AppModule, { logger: new SafeLogger() });
+  app.enableShutdownHooks();
+  app.useGlobalFilters(new AllExceptionsFilter(app.get(ErrorReporter)));
   // Behind the reverse proxy, so rate limits and logs use the real client IP, not the proxy.
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
   // HSTS for one year. Caddy terminates TLS; helmet adds the header on every API response.

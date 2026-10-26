@@ -49,7 +49,9 @@ export class MailService {
   private async send(to: string, subject: string, text: string): Promise<void> {
     // Development only: print the message instead of sending it. Never enable this in production.
     if (this.dryRun) {
-      this.logger.warn(`DRY RUN, not sent. To: ${to}\n${text}`);
+      // The recipient is never logged; the body (code or link) is printed only outside production.
+      const body = process.env.NODE_ENV === 'production' ? '' : `\n${text}`;
+      this.logger.warn(`DRY RUN, not sent. To: [email]${body}`);
       return;
     }
     await this.transporter.sendMail({ from: this.from, to, subject, text });
