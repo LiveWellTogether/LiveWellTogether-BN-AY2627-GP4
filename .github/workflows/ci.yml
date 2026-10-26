@@ -41,6 +41,10 @@ jobs:
       - run: cp .env.example .env
       - run: npm run lint
       - run: npx nest build
+      # The API document is generated from the code: a committed copy that no longer matches fails here.
+      - run: npm run openapi
+      - name: docs/openapi.json is up to date
+        run: git diff --exit-code -- docs/openapi.json
       - run: npm test
       # The prompt evaluation writes reports/ai-eval.md and fails on a regression.
       - run: npm run eval:ai

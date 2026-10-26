@@ -11,6 +11,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+
 import { JwtAuthGuard, type AuthedRequest } from '../auth/jwt-auth.guard.js';
 import { FirebaseService } from '../firebase/firebase.service.js';
 import { GroupsService } from '../groups/groups.service.js';
@@ -20,6 +22,8 @@ import { ageOn, MIN_AGE } from './age.js';
 import { UpdateProfileDto } from './users.dto.js';
 
 /** Everything here works on the signed-in user only: the id comes from the token. */
+@ApiTags('me')
+@ApiBearerAuth('access-token')
 @Controller('me')
 @UseGuards(JwtAuthGuard)
 export class UsersController {

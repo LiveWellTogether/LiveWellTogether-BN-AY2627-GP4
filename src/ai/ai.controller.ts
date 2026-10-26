@@ -14,6 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { ApiBearerAuth, ApiHeader, ApiTags } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsOptional, IsString, Length } from 'class-validator';
 import { JwtAuthGuard, type AuthedRequest } from '../auth/jwt-auth.guard.js';
 import { AI_LANGUAGES, type AiLanguage } from './ai.constants.js';
@@ -34,6 +35,8 @@ export class CreateReportDto {
   confirmFewDays?: boolean;
 }
 
+@ApiTags('ai')
+@ApiBearerAuth('access-token')
 @Controller('ai')
 @UseGuards(JwtAuthGuard)
 export class AiController {
@@ -56,6 +59,11 @@ export class AiController {
   }
 
   // Tighter limit on the call that costs money (DV-40), on top of the monthly quota.
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description: 'Optional. 8 to 64 letters, digits or dashes; a retried press with the same key returns the same report.',
+  })
   @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @Post('reports')
   createReport(

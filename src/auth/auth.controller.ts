@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { AuthService } from './auth.service.js';
 import {
@@ -23,6 +24,7 @@ import {
 } from './auth.dto.js';
 import { JwtAuthGuard, type AuthedRequest } from './jwt-auth.guard.js';
 
+@ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
@@ -64,12 +66,14 @@ export class AuthController {
 
   @Post('logout-all')
   @HttpCode(204)
+  @ApiBearerAuth('access-token')
   @UseGuards(JwtAuthGuard)
   async logoutAll(@Req() request: AuthedRequest): Promise<void> {
     await this.auth.revokeAll(request.userId);
   }
 
   @Get('devices')
+  @ApiBearerAuth('access-token')
   @UseGuards(JwtAuthGuard)
   devices(@Req() request: AuthedRequest) {
     return this.auth.listDevices(
@@ -81,6 +85,7 @@ export class AuthController {
 
   @Delete('devices/:id')
   @HttpCode(204)
+  @ApiBearerAuth('access-token')
   @UseGuards(JwtAuthGuard)
   async removeDevice(
     @Req() request: AuthedRequest,

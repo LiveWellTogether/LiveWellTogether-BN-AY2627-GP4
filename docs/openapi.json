@@ -1,0 +1,1432 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "AppController_getHello",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "tags": [
+          "app"
+        ]
+      }
+    },
+    "/me": {
+      "get": {
+        "operationId": "UsersController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      },
+      "delete": {
+        "operationId": "UsersController_remove",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/me/profile": {
+      "put": {
+        "operationId": "UsersController_updateProfile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/me/export": {
+      "get": {
+        "operationId": "UsersController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/health/daily": {
+      "put": {
+        "operationId": "HealthController_upload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadDailyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "health"
+        ]
+      },
+      "get": {
+        "operationId": "HealthController_list",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/calendar": {
+      "get": {
+        "operationId": "HealthController_calendar",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/progress": {
+      "get": {
+        "operationId": "HealthController_progress",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/day": {
+      "get": {
+        "operationId": "WellnessController_day",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/metrics": {
+      "put": {
+        "operationId": "WellnessController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMetricsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/me/streak": {
+      "get": {
+        "operationId": "WellnessController_streak",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/summary": {
+      "get": {
+        "operationId": "WellnessController_summary",
+        "parameters": [
+          {
+            "name": "range",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "week",
+                "month"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/me/preferences": {
+      "get": {
+        "operationId": "WellnessController_preferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "health"
+        ]
+      },
+      "put": {
+        "operationId": "WellnessController_savePreferences",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/recipes": {
+      "get": {
+        "operationId": "RecipesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/recipes/{id}": {
+      "get": {
+        "operationId": "RecipesController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "recipes"
+        ]
+      }
+    },
+    "/groups": {
+      "get": {
+        "operationId": "GroupsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "groups"
+        ]
+      },
+      "post": {
+        "operationId": "GroupsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/groups/join": {
+      "post": {
+        "operationId": "GroupsController_join",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/groups/{id}/members/me": {
+      "put": {
+        "operationId": "GroupsController_share",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareStreakDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "groups"
+        ]
+      },
+      "delete": {
+        "operationId": "GroupsController_leave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/groups/{id}/cheers": {
+      "post": {
+        "operationId": "GroupsController_cheer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/ai/status": {
+      "get": {
+        "operationId": "AiController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/ai/consent": {
+      "post": {
+        "operationId": "AiController_consent",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      },
+      "delete": {
+        "operationId": "AiController_withdraw",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/ai/reports": {
+      "post": {
+        "operationId": "AiController_createReport",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional. 8 to 64 letters, digits or dashes; a retried press with the same key returns the same report.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      },
+      "get": {
+        "operationId": "AiController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/ai/reports/{id}": {
+      "get": {
+        "operationId": "AiController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/auth/session": {
+      "post": {
+        "operationId": "AuthController_session",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/2fa/verify": {
+      "post": {
+        "operationId": "AuthController_verify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/logout-all": {
+      "post": {
+        "operationId": "AuthController_logoutAll",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/devices": {
+      "get": {
+        "operationId": "AuthController_devices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/devices/{id}": {
+      "delete": {
+        "operationId": "AuthController_removeDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "operationId": "AuthController_forgot",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "LiveWellTogether API",
+    "description": "REST API for the LiveWellTogether app (Group 4, KV6014).\n\nGenerate a current copy with `npm run openapi`; the result is `docs/openapi.json`.\nThis document is **not** served by the API (there is no Swagger page in production).",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "auth",
+      "description": "Sign-in, 2FA, refresh, device sessions and password reset"
+    },
+    {
+      "name": "me",
+      "description": "Profile, preferences, export and account deletion"
+    },
+    {
+      "name": "health",
+      "description": "Daily metrics, scores, streaks and step summaries"
+    },
+    {
+      "name": "recipes",
+      "description": "Recipe catalogue"
+    },
+    {
+      "name": "groups",
+      "description": "Together groups and cheers"
+    },
+    {
+      "name": "ai",
+      "description": "AI health reports, consent and quota"
+    },
+    {
+      "name": "app",
+      "description": "Liveness of the service itself"
+    }
+  ],
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local development"
+    },
+    {
+      "url": "https://23-141-244-185.sslip.io",
+      "description": "Production (an Azure UAT server is planned)"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "access-token": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http",
+        "description": "Access token from POST /auth/session"
+      }
+    },
+    "schemas": {
+      "UpdateProfileDto": {
+        "type": "object",
+        "properties": {
+          "avatarDataUrl": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 90000,
+            "pattern": "^data:image\\/jpeg;base64,\\/9j\\/[A-Za-z0-9+/]+={0,2}$"
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "birthDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "sex": {
+            "type": "string",
+            "enum": [
+              "female",
+              "male",
+              "other",
+              "prefer_not"
+            ]
+          },
+          "heightCm": {
+            "type": "number",
+            "minimum": 100,
+            "maximum": 230
+          },
+          "weightKg": {
+            "type": "number",
+            "minimum": 25,
+            "maximum": 300
+          },
+          "activityPrefs": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "enum": [
+                "outdoor",
+                "gym",
+                "home",
+                "sports",
+                "walking"
+              ]
+            }
+          },
+          "weeklyFrequency": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "mainGoal": {
+            "type": "string",
+            "enum": [
+              "lose_weight",
+              "keep_fit",
+              "build_strength",
+              "stay_active"
+            ]
+          },
+          "stepGoal": {
+            "type": "number",
+            "minimum": 1000,
+            "maximum": 50000
+          },
+          "setupDone": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DailyEntryDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "steps": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 200000
+          },
+          "distanceM": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 300000
+          }
+        },
+        "required": [
+          "date",
+          "steps"
+        ]
+      },
+      "UploadDailyDto": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "maxItems": 366,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyEntryDto"
+            }
+          }
+        },
+        "required": [
+          "entries"
+        ]
+      },
+      "MetricDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "steps",
+              "activeMinutes",
+              "sleepHours",
+              "waterMl",
+              "breakfast",
+              "lunch",
+              "dinner",
+              "mood",
+              "energy",
+              "weightKg"
+            ]
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "value"
+        ]
+      },
+      "SaveMetricsDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "metrics": {
+            "minItems": 0,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricDto"
+            }
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "device"
+            ]
+          },
+          "overrideDevice": {
+            "type": "boolean"
+          },
+          "clearWeight": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "metrics",
+          "source"
+        ]
+      },
+      "PreferencesDto": {
+        "type": "object",
+        "properties": {
+          "weightUnit": {
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          },
+          "heightUnit": {
+            "type": "string",
+            "enum": [
+              "cm",
+              "ft"
+            ]
+          },
+          "distanceUnit": {
+            "type": "string",
+            "enum": [
+              "km",
+              "mi"
+            ]
+          },
+          "timeFormat": {
+            "type": "string",
+            "enum": [
+              "12",
+              "24"
+            ]
+          },
+          "timeZone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "weightUnit",
+          "heightUnit",
+          "distanceUnit",
+          "timeFormat",
+          "timeZone"
+        ]
+      },
+      "CreateGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "\\S"
+          },
+          "shareStreak": {
+            "type": "boolean",
+            "description": "Show my check-in streak to this group (opt-in)."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "JoinGroupDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 12
+          },
+          "shareStreak": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "ShareStreakDto": {
+        "type": "object",
+        "properties": {
+          "shareStreak": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shareStreak"
+        ]
+      },
+      "CheerDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "enum": [
+              "great_job",
+              "keep_going",
+              "cheers",
+              "lets_walk",
+              "proud"
+            ]
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "ConsentDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "CreateReportDto": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh-Hant"
+            ]
+          },
+          "confirmFewDays": {
+            "type": "boolean",
+            "description": "The user agreed to a report from fewer than 7 recorded days."
+          }
+        },
+        "required": [
+          "language"
+        ]
+      },
+      "SessionDto": {
+        "type": "object",
+        "properties": {
+          "nativeOS": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "modelName": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "idToken": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 4096
+          },
+          "deviceId": {
+            "type": "string",
+            "description": "Random id the app creates on first start and keeps on the device.",
+            "minLength": 16,
+            "maxLength": 128
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "native",
+              "web"
+            ]
+          }
+        },
+        "required": [
+          "idToken",
+          "deviceId",
+          "platform"
+        ]
+      },
+      "VerifyCodeDto": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "code": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 6
+          }
+        },
+        "required": [
+          "challengeId",
+          "code"
+        ]
+      },
+      "RefreshDto": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "deviceId": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "refreshToken",
+          "deviceId"
+        ]
+      },
+      "LogoutDto": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "refreshToken"
+        ]
+      },
+      "ForgotPasswordDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      }
+    }
+  }
+}

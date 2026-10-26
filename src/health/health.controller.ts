@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Type } from 'class-transformer';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   IsArray,
@@ -44,6 +45,8 @@ class RangeQuery {
 const utcDate = (value: string) => new Date(`${value}T00:00:00.000Z`);
 
 /** Daily step summaries uploaded by the app. One row per user and day, so uploading again is safe. */
+@ApiTags('health')
+@ApiBearerAuth('access-token')
 @Controller('health')
 @UseGuards(JwtAuthGuard)
 export class HealthController {
