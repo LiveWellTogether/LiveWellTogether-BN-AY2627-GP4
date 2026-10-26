@@ -22,6 +22,7 @@ import { parseAnswer } from './ai-output.js';
 import { buildMessages } from './ai-prompt.js';
 import { addDays, buildSummary, type MetricRow } from './ai-summary.js';
 import { AI_CONSENT_VERSION, MONTHLY_REPORTS, REPORT_DAYS, type AiLanguage } from './ai.constants.js';
+import { analysisFingerprint } from './ai-freshness.js';
 import { CircuitBreaker } from './circuit-breaker.js';
 import { costUsd, DeepSeekClient } from './deepseek.client.js';
 
@@ -49,8 +50,10 @@ function toReport(report: AiReport) {
 }
 
 /**
- * AI health reports (DV-34..40). Every report checks, in this order: age 18+, current consent,
- * monthly quota, service available, enough data. Only a minimised summary is sent (SEC-02).
+ * AI health reports (DV-34..42). Every report checks, in this order: age 18+, current consent,
+ * enough data, whether the data changed since the last report (DV-42), the few-days confirmation,
+ * the monthly quota, and finally that the service is available. Only a minimised summary is sent
+ * (SEC-02).
  */
 @Injectable()
 export class AiService {
@@ -203,13 +206,21 @@ export class AiService {
     });
   }
 
+  /** The newest report this user made from exactly this data, period and language (DV-42). */
+  private async savedFor(userId: string, inputHash: string) {
+    return this.prisma.aiReport.findFirst({
+      where: { userId, inputHash, sample: false },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   async createReport(userId: string, language: AiLanguage, confirmFewDays = false, idempotencyKey?: string) {
     // Same key as an earlier request: return that report, without a new call or quota use (DV-40).
     if (idempotencyKey) {
       const earlier = await this.prisma.aiReport.findUnique({
         where: { userId_idempotencyKey: { userId, idempotencyKey } },
       });
-      if (earlier) return toReport(earlier);
+      if (earlier) return { ...toReport(earlier), reused: true };
     }
     if (this.running.has(userId)) throw new ConflictException({ code: 'busy' });
     this.running.add(userId);
@@ -218,10 +229,6 @@ export class AiService {
       if (ctx.eligibility !== 'adult' || ctx.age === undefined)
         throw new ForbiddenException({ code: 'age' });
       if (!ctx.consented) throw new ForbiddenException({ code: 'consent' });
-      if (!ctx.unlimited && (await this.usedThisMonth(userId, ctx.timeZone, ctx.today)) >= MONTHLY_REPORTS)
-        throw new HttpException({ code: 'quota' }, 429);
-      const unavailable = await this.unavailable();
-      if (unavailable) throw new ServiceUnavailableException({ code: 'unavailable', reason: unavailable });
 
       const built = buildSummary(await this.rows(userId, ctx.today), ctx.today, {
         age: ctx.age,
@@ -229,8 +236,24 @@ export class AiService {
         mainGoal: ctx.user.profile?.mainGoal,
       });
       if (built.daysRecorded === 0) throw new UnprocessableEntityException({ code: 'noData' });
+
+      // Nothing new since an earlier report: show that one and spend nothing (DV-42). Checked before
+      // the few-days question, the quota and the service check, because none of them apply here.
+      const fingerprint = analysisFingerprint({
+        periodStart: built.periodStart,
+        periodEnd: built.periodEnd,
+        language,
+        summary: built.summary,
+      });
+      const saved = await this.savedFor(userId, fingerprint);
+      if (saved) return { ...toReport(saved), reused: true };
+
       if (built.daysRecorded < REPORT_DAYS && !confirmFewDays)
         throw new ConflictException({ code: 'fewDays', daysRecorded: built.daysRecorded });
+      if (!ctx.unlimited && (await this.usedThisMonth(userId, ctx.timeZone, ctx.today)) >= MONTHLY_REPORTS)
+        throw new HttpException({ code: 'quota' }, 429);
+      const unavailable = await this.unavailable();
+      if (unavailable) throw new ServiceUnavailableException({ code: 'unavailable', reason: unavailable });
 
       const started = Date.now();
       const log = (status: string, inputTokens = 0, outputTokens = 0) => ({
@@ -268,13 +291,14 @@ export class AiService {
             daysRecorded: built.daysRecorded,
             language,
             idempotencyKey,
+            inputHash: fingerprint,
             ...answer,
           },
         }),
         this.prisma.aiUsage.create({ data: log('ok', result.inputTokens, result.outputTokens) }),
       ]);
       await this.checkBudgetAlert(userId).catch(() => undefined);
-      return toReport(report);
+      return { ...toReport(report), reused: false };
     } finally {
       this.running.delete(userId);
     }
