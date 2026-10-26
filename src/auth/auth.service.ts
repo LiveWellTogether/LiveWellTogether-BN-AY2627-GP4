@@ -1,9 +1,7 @@
 import {
-  BadRequestException,
   Inject,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -11,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import { FirebaseService } from '../firebase/firebase.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { authError, firebaseErrorCode, type AuthLanguage } from './auth-errors.js';
 import { identifyClient } from './client-info.js';
 import { isDemoEmail } from '../demo/demo-config.js';
 import {
@@ -67,23 +66,17 @@ export class AuthService {
     userAgent?: string,
     nativeOS?: string,
     modelName?: string,
+    language: AuthLanguage = 'en',
   ): Promise<SessionResult> {
     const clientInfo = identifyClient(platform, userAgent, nativeOS, modelName);
-    const decoded = await this.firebase.verifyIdToken(idToken).catch(() => {
-      throw new UnauthorizedException('Invalid sign-in token');
-    });
-    if (!decoded.email)
-      throw new UnauthorizedException('The account has no email address');
+    const decoded = await this.firebase
+      .verifyIdToken(idToken)
+      .catch((error: unknown) => {
+        throw authError(firebaseErrorCode(error), language);
+      });
+    if (!decoded.email) throw authError('email_missing', language);
 
-    const user = await this.prisma.user.upsert({
-      where: { firebaseUid: decoded.uid },
-      update: { email: decoded.email },
-      create: {
-        firebaseUid: decoded.uid,
-        email: decoded.email,
-        profile: { create: {} },
-      },
-    });
+    const user = await this.resolveUser(decoded, language);
 
     const deviceIdHash = hashSecret(deviceId, this.pepper);
     const now = new Date();
@@ -128,8 +121,48 @@ export class AuthService {
     };
   }
 
+  /**
+   * One account per email (DV-13): a Google sign-in and an email sign-in with the same
+   * verified address are the same person. The existing row is reused and its firebaseUid
+   * is updated instead of failing on the unique email.
+   */
+  private async resolveUser(
+    decoded: { uid: string; email?: string; email_verified?: boolean },
+    language: AuthLanguage,
+  ) {
+    const email = decoded.email as string;
+    const existing = await this.prisma.user.findUnique({ where: { email } });
+    if (existing && existing.firebaseUid !== decoded.uid) {
+      if (!decoded.email_verified)
+        throw authError('email_not_verified', language);
+      try {
+        return await this.prisma.user.update({
+          where: { id: existing.id },
+          data: { firebaseUid: decoded.uid },
+        });
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'P2002') throw error;
+        // Another request linked the same account first: use the winner.
+        const linked = await this.prisma.user.findUnique({
+          where: { firebaseUid: decoded.uid },
+        });
+        if (linked) return linked;
+        throw error;
+      }
+    }
+    return this.prisma.user.upsert({
+      where: { firebaseUid: decoded.uid },
+      update: { email },
+      create: { firebaseUid: decoded.uid, email, profile: { create: {} } },
+    });
+  }
+
   /** Step 2: the user types the emailed code. */
-  async verifyCode(challengeId: string, code: string): Promise<Tokens> {
+  async verifyCode(
+    challengeId: string,
+    code: string,
+    language: AuthLanguage = 'en',
+  ): Promise<Tokens> {
     const otp = await this.prisma.emailOtp.findUnique({
       where: { id: challengeId },
     });
@@ -140,14 +173,14 @@ export class AuthService {
       otp.expiresAt < now ||
       otp.attempts >= OTP_MAX_ATTEMPTS
     ) {
-      throw new BadRequestException('The code is wrong or has expired');
+      throw authError('code_invalid', language);
     }
     if (!safeEqual(otp.codeHash, hashSecret(code, this.pepper))) {
       await this.prisma.emailOtp.update({
         where: { id: otp.id },
         data: { attempts: { increment: 1 } },
       });
-      throw new BadRequestException('The code is wrong or has expired');
+      throw authError('code_invalid', language);
     }
     await this.prisma.emailOtp.update({
       where: { id: otp.id },
@@ -184,7 +217,11 @@ export class AuthService {
   }
 
   /** Swaps a refresh token for a new pair. The old one stops working at once (rotation). */
-  async refresh(refreshToken: string, deviceId: string): Promise<Tokens> {
+  async refresh(
+    refreshToken: string,
+    deviceId: string,
+    language: AuthLanguage = 'en',
+  ): Promise<Tokens> {
     const tokenHash = hashSecret(refreshToken, this.pepper);
     const row = await this.prisma.refreshToken.findUnique({
       where: { tokenHash },
@@ -198,7 +235,7 @@ export class AuthService {
     ) {
       // A reused or unknown token may mean theft: end every session of that user.
       if (row && row.revokedAt) await this.revokeAll(row.userId);
-      throw new UnauthorizedException('Please sign in again');
+      throw authError('session_expired', language);
     }
     await this.prisma.refreshToken.update({
       where: { id: row.id },

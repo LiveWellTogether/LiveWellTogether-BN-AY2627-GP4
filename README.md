@@ -182,6 +182,11 @@ The score engine is `prototype-v1`: activity 40, hydration 20, nutrition 20, sle
 
 To run the opt-in local PostgreSQL/HTTP wellness tests, set `$env:RUN_WELLNESS_DB_TESTS='1'`, run `npx vitest run src/health/wellness.integration.spec.ts`, then `Remove-Item Env:RUN_WELLNESS_DB_TESTS`. Tests create and clean up isolated fixture users only.
 
+Sign-in errors return `{ code, message }`; `message` follows `Accept-Language` (`zh-Hant` for Chinese,
+English otherwise) and `code` is stable for the app to switch on. A Google sign-in and an email sign-in
+with the same verified address are one account: the existing row is reused and its Firebase uid updated.
+Deleting an account removes the Firebase user first, then every database row.
+
 | Method and path | Needs sign-in | Purpose |
 |---|---|---|
 | `POST /auth/session` | no (Firebase token in body) | start a session; returns tokens or a 2FA challenge |

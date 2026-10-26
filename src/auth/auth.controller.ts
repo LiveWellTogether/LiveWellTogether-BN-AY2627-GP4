@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Inject,
   Param,
@@ -14,6 +15,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 
 import { AuthService } from './auth.service.js';
+import { authLanguage } from './auth-errors.js';
 import {
   ForgotPasswordDto,
   LogoutDto,
@@ -31,7 +33,11 @@ export class AuthController {
   @Post('session')
   @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  session(@Body() dto: SessionDto, @Req() request: AuthedRequest) {
+  session(
+    @Body() dto: SessionDto,
+    @Req() request: AuthedRequest,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
     return this.auth.startSession(
       dto.idToken,
       dto.deviceId,
@@ -39,21 +45,36 @@ export class AuthController {
       request.headers['user-agent'],
       dto.nativeOS,
       dto.modelName,
+      authLanguage(acceptLanguage),
     );
   }
 
   @Post('2fa/verify')
   @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  verify(@Body() dto: VerifyCodeDto) {
-    return this.auth.verifyCode(dto.challengeId, dto.code);
+  verify(
+    @Body() dto: VerifyCodeDto,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.auth.verifyCode(
+      dto.challengeId,
+      dto.code,
+      authLanguage(acceptLanguage),
+    );
   }
 
   @Post('refresh')
   @HttpCode(200)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  refresh(@Body() dto: RefreshDto) {
-    return this.auth.refresh(dto.refreshToken, dto.deviceId);
+  refresh(
+    @Body() dto: RefreshDto,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.auth.refresh(
+      dto.refreshToken,
+      dto.deviceId,
+      authLanguage(acceptLanguage),
+    );
   }
 
   @Post('logout')
