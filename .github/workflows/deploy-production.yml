@@ -31,8 +31,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      # Two quick merges queue in the concurrency group; never let the older one land last.
+      - name: Only deploy the newest main
+        id: latest
+        run: |
+          git fetch --quiet origin main
+          if [ "$(git rev-parse origin/main)" = "${{ github.event.workflow_run.head_sha || github.sha }}" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping ${{ github.event.workflow_run.head_sha || github.sha }}: main has moved on to $(git rev-parse --short origin/main), which deploys next."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: SSH key and pinned host key
+        if: steps.latest.outputs.deploy == 'true'
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
@@ -43,14 +57,18 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       # The server holds no GitHub credentials: the code is sent over SSH as an archive.
+      # It is saved and checked first, so a broken connection never leaves an empty folder.
       # .env.production and anything not in Git stay on the server.
       - name: Upload code
+        if: steps.latest.outputs.deploy == 'true'
         run: |
           git archive --format=tar HEAD | ssh -o StrictHostKeyChecking=yes "$TARGET" \
-            "cd ~/livewell-bn && find . -mindepth 1 -maxdepth 1 ! -name .env.production -exec rm -rf {} + && tar -xf - && echo '${{ github.event.workflow_run.head_sha || github.sha }}' > REVISION"
+            "cat > ~/upload.tar && tar -tf ~/upload.tar > /dev/null && cd ~/livewell-bn && find . -mindepth 1 -maxdepth 1 ! -name .env.production -exec rm -rf {} + && tar -xf ~/upload.tar && rm ~/upload.tar && echo '${{ github.event.workflow_run.head_sha || github.sha }}' > REVISION"
 
       - name: Back up, build, migrate, restart
+        if: steps.latest.outputs.deploy == 'true'
         run: ssh -o StrictHostKeyChecking=yes "$TARGET" "bash ~/livewell-bn/deploy/deploy.sh"
 
       - name: Smoke test over HTTPS
+        if: steps.latest.outputs.deploy == 'true'
         run: curl --fail --silent --show-error --retry 10 --retry-delay 6 --retry-all-errors "https://${{ vars.API_DOMAIN }}/"
