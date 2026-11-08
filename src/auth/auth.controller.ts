@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Inject,
   Param,
@@ -12,8 +13,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { AuthService } from './auth.service.js';
+import { authLanguage } from './auth-errors.js';
 import {
   ForgotPasswordDto,
   LogoutDto,
@@ -23,6 +26,7 @@ import {
 } from './auth.dto.js';
 import { JwtAuthGuard, type AuthedRequest } from './jwt-auth.guard.js';
 
+@ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
@@ -31,7 +35,11 @@ export class AuthController {
   @Post('session')
   @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  session(@Body() dto: SessionDto, @Req() request: AuthedRequest) {
+  session(
+    @Body() dto: SessionDto,
+    @Req() request: AuthedRequest,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
     return this.auth.startSession(
       dto.idToken,
       dto.deviceId,
@@ -39,21 +47,36 @@ export class AuthController {
       request.headers['user-agent'],
       dto.nativeOS,
       dto.modelName,
+      authLanguage(acceptLanguage),
     );
   }
 
   @Post('2fa/verify')
   @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  verify(@Body() dto: VerifyCodeDto) {
-    return this.auth.verifyCode(dto.challengeId, dto.code);
+  verify(
+    @Body() dto: VerifyCodeDto,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.auth.verifyCode(
+      dto.challengeId,
+      dto.code,
+      authLanguage(acceptLanguage),
+    );
   }
 
   @Post('refresh')
   @HttpCode(200)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  refresh(@Body() dto: RefreshDto) {
-    return this.auth.refresh(dto.refreshToken, dto.deviceId);
+  refresh(
+    @Body() dto: RefreshDto,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.auth.refresh(
+      dto.refreshToken,
+      dto.deviceId,
+      authLanguage(acceptLanguage),
+    );
   }
 
   @Post('logout')
@@ -64,12 +87,14 @@ export class AuthController {
 
   @Post('logout-all')
   @HttpCode(204)
+  @ApiBearerAuth('access-token')
   @UseGuards(JwtAuthGuard)
   async logoutAll(@Req() request: AuthedRequest): Promise<void> {
     await this.auth.revokeAll(request.userId);
   }
 
   @Get('devices')
+  @ApiBearerAuth('access-token')
   @UseGuards(JwtAuthGuard)
   devices(@Req() request: AuthedRequest) {
     return this.auth.listDevices(
@@ -81,6 +106,7 @@ export class AuthController {
 
   @Delete('devices/:id')
   @HttpCode(204)
+  @ApiBearerAuth('access-token')
   @UseGuards(JwtAuthGuard)
   async removeDevice(
     @Req() request: AuthedRequest,

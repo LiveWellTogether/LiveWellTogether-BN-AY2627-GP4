@@ -13,6 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
 import { JwtAuthGuard, type AuthedRequest } from '../auth/jwt-auth.guard.js';
 import { CHEERS, GroupsService, type Cheer } from './groups.service.js';
@@ -46,6 +47,8 @@ export class CheerDto {
   message!: Cheer;
 }
 
+@ApiTags('groups')
+@ApiBearerAuth('access-token')
 @Controller('groups')
 @UseGuards(JwtAuthGuard)
 export class GroupsController {
