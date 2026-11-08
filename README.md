@@ -167,6 +167,16 @@ The integration tests use fake Firebase and mail services, but exercise the real
 
 All three must pass before you open a pull request.
 
+New to the project? [`docs/developer-guide.md`](docs/developer-guide.md) is the 30-minute path through
+everything above, plus a map of the code, the request lifecycle and the first-day problems worth
+knowing.
+
+The API document is generated from the code: `npm run openapi` writes
+[`docs/openapi.json`](docs/openapi.json) from the controllers and DTOs. Commit it with any change to a
+route or a request body - CI regenerates it and fails when the committed copy is stale. There is no
+Swagger page on the server (production is public and there is no staging environment to hide one in),
+so the file is what you import into Postman or Insomnia, or open in a JSON viewer.
+
 The AI prompt has its own harness: `npm run eval:ai` runs 30 made-up profiles (normal, extreme, missing
 data, child-age edge and very low intake) with a mocked model, writes `reports/ai-eval.md` and fails when
 the JSON shape, item count, length, language or banned wording breaks. CI runs it after the tests, so a
@@ -232,6 +242,10 @@ which one that is, so the app can label it. Because the period is part of the qu
 numbers asked about a later week count as a new analysis. Also send an `Idempotency-Key` header
 (8 to 64 letters, digits or dashes) with each press: a retried request with the same key returns the
 same report instead of spending a second credit (DV-40).
+
+Every route, its request body and whether it needs a token is also in the generated document
+[`docs/openapi.json`](docs/openapi.json) - run `npm run openapi` after changing a route or a DTO (see
+§7).
 
 ## 9. How we work with Git
 

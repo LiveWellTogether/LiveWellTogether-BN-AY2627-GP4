@@ -8,10 +8,13 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, type AuthedRequest } from '../auth/jwt-auth.guard.js';
 import { DayQuery, PreferencesDto, SaveMetricsDto, SummaryQuery } from './wellness.dto.js';
 import { WellnessService } from './wellness.service.js';
 
+@ApiTags('health')
+@ApiBearerAuth('access-token')
 @Controller()
 @UseGuards(JwtAuthGuard)
 export class WellnessController {
