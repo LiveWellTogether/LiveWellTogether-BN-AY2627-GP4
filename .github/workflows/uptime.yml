@@ -1,11 +1,13 @@
 name: Uptime
 
-# Pings the public readiness endpoint every 10 minutes and opens (or updates) a
+# Pings the public readiness endpoint every 3 hours and opens (or updates) a
 # GitHub issue when the API is down, so the team is notified without a paid monitor.
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    # Every 3 hours: each run bills at least one Actions minute, and the free plan has 2,000 a
+    # month for all private repositories, so every 10 minutes (about 4,300) would stop CI and deploys.
+    - cron: "7 */3 * * *"
   workflow_dispatch:
 
 permissions:

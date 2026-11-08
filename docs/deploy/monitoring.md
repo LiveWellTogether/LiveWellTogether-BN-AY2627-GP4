@@ -18,7 +18,9 @@ curl -fsS https://api.<domain>/health/ready
 
 ## 2. Uptime check and alert
 
-`.github/workflows/uptime.yml` runs every 10 minutes on the default branch:
+`.github/workflows/uptime.yml` runs every 3 hours on the default branch (about 240 Actions minutes a month;
+every 10 minutes would use about 4,300 and exhaust the free 2,000, stopping CI and deploys). For faster
+alerts use a free external monitor such as UptimeRobot on the same `/health/ready` URL:
 
 1. `curl` to `https://${{ vars.API_DOMAIN }}/health/ready` with a 15-second limit.
 2. On failure it opens a GitHub issue titled `API down: <url>` (or comments on the open one), which
