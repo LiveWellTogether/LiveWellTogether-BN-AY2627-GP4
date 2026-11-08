@@ -28,6 +28,9 @@ const EXPORTED: Record<string, string> = {
   GroupMember: 'groups',
   TrustedDevice: 'trustedDevices',
   GroupCheer: 'cheers',
+  CareInvite: 'careInvites',
+  CareLink: 'careLinks',
+  CareCheer: 'careCheers',
 };
 const DELETED_ONLY = ['EmailOtp', 'RefreshToken'];
 
@@ -130,6 +133,11 @@ describe.skipIf(process.env.RUN_WELLNESS_DB_TESTS !== '1')('export and delete, l
     });
 
     await prisma.groupCheer.create({ data: { groupId: shared.id, fromUserId: me.id, message: 'keep_going' } });
+    await prisma.careInvite.create({
+      data: { code: 'PRV' + randomUUID().slice(0, 5), fromUserId: me.id, share: true, expiresAt: new Date(Date.now() + 3600_000) },
+    });
+    const care = await prisma.careLink.create({ data: { userAId: friend, userBId: me.id, aShares: true, bShares: false } });
+    await prisma.careCheer.create({ data: { linkId: care.id, fromUserId: me.id, message: 'proud' } });
     const exported = await (await call(me.token, 'GET', '/me/export')).json();
     for (const key of Object.values(EXPORTED)) {
       const value = exported[key];

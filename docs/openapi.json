@@ -619,6 +619,215 @@
         ]
       }
     },
+    "/care": {
+      "get": {
+        "operationId": "CareController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "care"
+        ]
+      }
+    },
+    "/care/invites": {
+      "post": {
+        "operationId": "CareController_invite",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCareInviteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "care"
+        ]
+      }
+    },
+    "/care/invites/{code}": {
+      "delete": {
+        "operationId": "CareController_cancel",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "care"
+        ]
+      }
+    },
+    "/care/accept": {
+      "post": {
+        "operationId": "CareController_accept",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptCareInviteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "care"
+        ]
+      }
+    },
+    "/care/links/{id}/share": {
+      "put": {
+        "operationId": "CareController_share",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareShareDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "care"
+        ]
+      }
+    },
+    "/care/links/{id}/cheers": {
+      "post": {
+        "operationId": "CareController_cheer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareCheerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "care"
+        ]
+      }
+    },
+    "/care/links/{id}": {
+      "delete": {
+        "operationId": "CareController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "tags": [
+          "care"
+        ]
+      }
+    },
     "/ai/status": {
       "get": {
         "operationId": "AiController_status",
@@ -1332,6 +1541,65 @@
         ]
       },
       "CheerDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "enum": [
+              "great_job",
+              "keep_going",
+              "cheers",
+              "lets_walk",
+              "proud"
+            ]
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "CreateCareInviteDto": {
+        "type": "object",
+        "properties": {
+          "share": {
+            "type": "boolean",
+            "description": "Let the person who accepts see my check-in status and streak. Asked explicitly, no default."
+          }
+        },
+        "required": [
+          "share"
+        ]
+      },
+      "AcceptCareInviteDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 12
+          },
+          "share": {
+            "type": "boolean",
+            "description": "Let the inviter see my check-in status and streak. Asked explicitly, no default."
+          }
+        },
+        "required": [
+          "code",
+          "share"
+        ]
+      },
+      "CareShareDto": {
+        "type": "object",
+        "properties": {
+          "share": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "share"
+        ]
+      },
+      "CareCheerDto": {
         "type": "object",
         "properties": {
           "message": {

@@ -17,6 +17,8 @@ import { RecipesController } from './recipes/recipes.controller.js';
 import { RecipesService } from './recipes/recipes.service.js';
 import { GroupsController } from './groups/groups.controller.js';
 import { GroupsService } from './groups/groups.service.js';
+import { CareController } from './care/care.controller.js';
+import { CareService } from './care/care.service.js';
 import { DemoService } from './demo/demo.service.js';
 import { MonitoringModule } from './monitoring/monitoring.module.js';
 import { AiController } from './ai/ai.controller.js';
@@ -41,6 +43,7 @@ import { DeepSeekClient } from './ai/deepseek.client.js';
     WellnessController,
     RecipesController,
     GroupsController,
+    CareController,
     AiController,
   ],
   providers: [
@@ -48,6 +51,7 @@ import { DeepSeekClient } from './ai/deepseek.client.js';
     WellnessService,
     RecipesService,
     GroupsService,
+    CareService,
     DemoService,
     AiService,
     DeepSeekClient,

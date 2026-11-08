@@ -228,6 +228,15 @@ Only the fixture users are removed after the tests. Ordinary `npm test` skips th
 `bestDay` and the per-day `series`. It reads both the metrics table and the legacy daily rows, so an
 older account gets the same answer. `range` accepts only `week` (7 days) or `month` (30 days).
 
+Family care links two people who look out for each other. `POST /care/invites { share }` returns a
+6-character code valid for 48 hours (up to 3 open codes); the other person sends
+`POST /care/accept { code, share }`. `share` is required on both sides: it is each person's consent to
+show their check-in status and streak to the other, and `PUT /care/links/:id/share { share }` changes it
+at any time. `GET /care` lists open codes and links; a link shows the partner's display name and, only
+if they share, `checkedInToday` and `streak` - never health values. `POST /care/links/:id/cheers`
+takes a preset message (5 a day per link) and `DELETE /care/links/:id` ends the link for both. Up to
+5 links per person; everything is exported and deleted with the account.
+
 AI health reports (DV-34..42) are `GET /ai/status`, `POST /ai/consent`, `DELETE /ai/consent`,
 `POST /ai/reports`, `GET /ai/reports` and `GET /ai/reports/:id`; all need an access token, and every
 one of them needs consent to the current text version and an age of 18 or over. `POST /ai/reports`

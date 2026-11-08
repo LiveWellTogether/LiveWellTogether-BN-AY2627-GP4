@@ -91,6 +91,10 @@ export class UsersController {
         groupMembers: { include: { group: true } },
         trustedDevices: true,
         groupCheers: { include: { group: { select: { name: true } } } },
+        careInvites: true,
+        careLinksA: true,
+        careLinksB: true,
+        careCheers: true,
       },
     });
     return {
@@ -111,6 +115,13 @@ export class UsersController {
         shareStreak: m.shareStreak,
       })),
       cheers: user.groupCheers.map((c) => ({ group: c.group.name, message: c.message, sentAt: c.createdAt })),
+      // Family care: only your own side of each link (the other person's data is theirs).
+      careInvites: user.careInvites.map((i) => ({ code: i.code, share: i.share, expiresAt: i.expiresAt })),
+      careLinks: [
+        ...user.careLinksA.map((l) => ({ since: l.createdAt, iShare: l.aShares })),
+        ...user.careLinksB.map((l) => ({ since: l.createdAt, iShare: l.bShares })),
+      ],
+      careCheers: user.careCheers.map((c) => ({ message: c.message, sentAt: c.createdAt })),
       // Hashes are left out: they are security values, not information about the user.
       trustedDevices: user.trustedDevices.map((d) => ({
         platform: d.platform,

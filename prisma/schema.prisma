@@ -27,6 +27,10 @@ model User {
   aiReports     AiReport[]
   aiUsage       AiUsage[]
   groupCheers   GroupCheer[]
+  careInvites   CareInvite[]
+  careLinksA    CareLink[]      @relation("careA")
+  careLinksB    CareLink[]      @relation("careB")
+  careCheers    CareCheer[]
 }
 
 /// Canonical units only; the UI converts at the boundary.
@@ -223,5 +227,49 @@ model GroupCheer {
   createdAt  DateTime @default(now())
 
   @@index([groupId, createdAt])
+  @@index([fromUserId, createdAt])
+}
+
+/// Family care (this semester): a one-time code that links two people. It expires after 48 hours.
+model CareInvite {
+  code       String   @id
+  fromUserId String
+  fromUser   User     @relation(fields: [fromUserId], references: [id], onDelete: Cascade)
+  /// The inviter agreed to show their check-in status to the person who accepts.
+  share      Boolean
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([fromUserId])
+}
+
+/// Two people who look out for each other. Each side decides separately whether the other may see
+/// their check-in status and streak; no health values are ever shared.
+model CareLink {
+  id        String      @id @default(uuid())
+  userAId   String
+  userA     User        @relation("careA", fields: [userAId], references: [id], onDelete: Cascade)
+  userBId   String
+  userB     User        @relation("careB", fields: [userBId], references: [id], onDelete: Cascade)
+  aShares   Boolean
+  bShares   Boolean
+  createdAt DateTime    @default(now())
+  cheers    CareCheer[]
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+}
+
+/// Preset encouragement between two linked people (the same keys as group cheers).
+model CareCheer {
+  id         String   @id @default(uuid())
+  linkId     String
+  link       CareLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  fromUserId String
+  fromUser   User     @relation(fields: [fromUserId], references: [id], onDelete: Cascade)
+  message    String
+  createdAt  DateTime @default(now())
+
+  @@index([linkId, createdAt])
   @@index([fromUserId, createdAt])
 }
