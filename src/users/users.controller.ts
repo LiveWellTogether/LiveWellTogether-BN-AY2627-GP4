@@ -127,10 +127,15 @@ export class UsersController {
       where: { id: request.userId },
       include: { groupMembers: true },
     });
+    // Remove the sign-in account first (DV-13). If this fails, nothing else is deleted and the
+    // person can retry; once it succeeds no session can be created again.
+    await this.firebase.deleteUser(user.firebaseUid).catch((error: unknown) => {
+      if ((error as { code?: string }).code === 'auth/user-not-found') return;
+      throw error;
+    });
     // Leave every group first: the next member becomes owner, and an empty group is deleted.
     for (const membership of user.groupMembers) await this.groups.leave(user.id, membership.groupId);
     // Everything else is removed by the cascades on User (checked in privacy.integration.spec.ts).
     await this.prisma.user.delete({ where: { id: user.id } });
-    await this.firebase.deleteUser(user.firebaseUid).catch(() => undefined);
   }
 }
