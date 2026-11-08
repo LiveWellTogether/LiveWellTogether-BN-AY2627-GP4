@@ -690,9 +690,9 @@
         "parameters": [
           {
             "name": "Idempotency-Key",
+            "required": false,
             "in": "header",
             "description": "Optional. 8 to 64 letters, digits or dashes; a retried press with the same key returns the same report.",
-            "required": false,
             "schema": {
               "type": "string"
             }
@@ -771,7 +771,16 @@
     "/auth/session": {
       "post": {
         "operationId": "AuthController_session",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -795,7 +804,16 @@
     "/auth/2fa/verify": {
       "post": {
         "operationId": "AuthController_verify",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -819,7 +837,16 @@
     "/auth/refresh": {
       "post": {
         "operationId": "AuthController_refresh",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -951,6 +978,34 @@
         },
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/health/live": {
+      "get": {
+        "operationId": "MonitoringController_live",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "tags": [
+          "Monitoring"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "MonitoringController_ready",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Error answers use the `{ code, message }` body described in docs/developer-guide.md."
+          }
+        },
+        "tags": [
+          "Monitoring"
         ]
       }
     }

@@ -5,6 +5,12 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Keep container logs bounded (DV-06): 3 files of at most 10 MB each.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env.production}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}
@@ -22,6 +28,12 @@ services:
       context: ..
       dockerfile: Dockerfile
     restart: unless-stopped
+    # Keep container logs bounded (DV-06): 3 files of at most 10 MB each.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     env_file:
       - ../.env.production
     environment:
@@ -36,6 +48,12 @@ services:
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
+    # Keep container logs bounded (DV-06): 3 files of at most 10 MB each.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env.production}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env.production}

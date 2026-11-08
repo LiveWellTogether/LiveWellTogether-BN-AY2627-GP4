@@ -188,8 +188,12 @@ model AiReport {
   sample       Boolean  @default(false)
   /// Sent by the app with each "Analyse" press, so a retried request returns the same report (DV-40).
   idempotencyKey String?
+  /// Fingerprint of the period and the data this report was made from (not the language). A later press
+  /// that produces the same fingerprint shows this report instead of spending another credit (DV-42).
+  inputHash String?
 
   @@index([userId, createdAt])
+  @@index([userId, inputHash])
   @@unique([userId, idempotencyKey])
 }
 
