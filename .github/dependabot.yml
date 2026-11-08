@@ -6,6 +6,24 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    # Major upgrades of the framework, ORM, compiler and test runner need planned migrations,
+    # and @types/node must match the Node version we run (24). Dependabot still offers their
+    # minor and patch updates, and security alerts are not affected by these rules.
+    ignore:
+      - dependency-name: "@nestjs/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "vitest"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@vitest/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         update-types:
