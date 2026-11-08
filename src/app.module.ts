@@ -18,6 +18,7 @@ import { RecipesService } from './recipes/recipes.service.js';
 import { GroupsController } from './groups/groups.controller.js';
 import { GroupsService } from './groups/groups.service.js';
 import { DemoService } from './demo/demo.service.js';
+import { MonitoringModule } from './monitoring/monitoring.module.js';
 import { AiController } from './ai/ai.controller.js';
 import { AiService } from './ai/ai.service.js';
 import { DeepSeekClient } from './ai/deepseek.client.js';
@@ -31,6 +32,7 @@ import { DeepSeekClient } from './ai/deepseek.client.js';
     FirebaseModule,
     MailModule,
     AuthModule,
+    MonitoringModule,
   ],
   controllers: [
     AppController,
