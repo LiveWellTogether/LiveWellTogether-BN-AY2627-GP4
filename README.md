@@ -217,6 +217,21 @@ Only the fixture users are removed after the tests. Ordinary `npm test` skips th
 `bestDay` and the per-day `series`. It reads both the metrics table and the legacy daily rows, so an
 older account gets the same answer. `range` accepts only `week` (7 days) or `month` (30 days).
 
+AI health reports (DV-34..42) are `GET /ai/status`, `POST /ai/consent`, `DELETE /ai/consent`,
+`POST /ai/reports`, `GET /ai/reports` and `GET /ai/reports/:id`; all need an access token, and every
+one of them needs consent to the current text version and an age of 18 or over. `POST /ai/reports`
+takes `{ language: "en" | "zh-Hant", confirmFewDays?: boolean }`.
+
+A press that would ask the AI the same question as an earlier report - same seven-day period, same
+numbers - returns that earlier report with `reused: true` and spends no quota credit (DV-42). Data
+that changed spends one credit and returns `reused: false`, so `reused` means "this answer cost you
+nothing". The language is **not** part of the question: switching the app language shows the report
+that already exists, written in the language it was made in, and `language` in the response says
+which one that is, so the app can label it. Because the period is part of the question, the same
+numbers asked about a later week count as a new analysis. Also send an `Idempotency-Key` header
+(8 to 64 letters, digits or dashes) with each press: a retried request with the same key returns the
+same report instead of spending a second credit (DV-40).
+
 ## 9. How we work with Git
 
 We have two long-lived branches: `uat` (testing) and `main` (production). Both always work. **Nobody commits directly to `uat` or `main`.** Every change goes through a feature branch and a pull request. (GitHub does not enforce this on our free plan yet, so we keep to it by agreement. Emergency exceptions need a reason written in the pull request.)
