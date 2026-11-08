@@ -182,6 +182,11 @@ The score engine is `prototype-v1`: activity 40, hydration 20, nutrition 20, sle
 
 To run the opt-in local PostgreSQL/HTTP wellness tests, set `$env:RUN_WELLNESS_DB_TESTS='1'`, run `npx vitest run src/health/wellness.integration.spec.ts`, then `Remove-Item Env:RUN_WELLNESS_DB_TESTS`. Tests create and clean up isolated fixture users only.
 
+Sign-in errors return `{ code, message }`; `message` follows `Accept-Language` (`zh-Hant` for Chinese,
+English otherwise) and `code` is stable for the app to switch on. A Google sign-in and an email sign-in
+with the same verified address are one account: the existing row is reused and its Firebase uid updated.
+Deleting an account removes the Firebase user first, then every database row.
+
 | Method and path | Needs sign-in | Purpose |
 |---|---|---|
 | `POST /auth/session` | no (Firebase token in body) | start a session; returns tokens or a 2FA challenge |
@@ -212,6 +217,21 @@ Only the fixture users are removed after the tests. Ordinary `npm test` skips th
 `daysRecorded`, `totalSteps`, `dailyAverage` (total divided by the number of days in the range),
 `bestDay` and the per-day `series`. It reads both the metrics table and the legacy daily rows, so an
 older account gets the same answer. `range` accepts only `week` (7 days) or `month` (30 days).
+
+AI health reports (DV-34..42) are `GET /ai/status`, `POST /ai/consent`, `DELETE /ai/consent`,
+`POST /ai/reports`, `GET /ai/reports` and `GET /ai/reports/:id`; all need an access token, and every
+one of them needs consent to the current text version and an age of 18 or over. `POST /ai/reports`
+takes `{ language: "en" | "zh-Hant", confirmFewDays?: boolean }`.
+
+A press that would ask the AI the same question as an earlier report - same seven-day period, same
+numbers - returns that earlier report with `reused: true` and spends no quota credit (DV-42). Data
+that changed spends one credit and returns `reused: false`, so `reused` means "this answer cost you
+nothing". The language is **not** part of the question: switching the app language shows the report
+that already exists, written in the language it was made in, and `language` in the response says
+which one that is, so the app can label it. Because the period is part of the question, the same
+numbers asked about a later week count as a new analysis. Also send an `Idempotency-Key` header
+(8 to 64 letters, digits or dashes) with each press: a retried request with the same key returns the
+same report instead of spending a second credit (DV-40).
 
 ## 9. How we work with Git
 
