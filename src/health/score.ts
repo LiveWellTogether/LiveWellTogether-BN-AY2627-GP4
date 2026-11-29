@@ -9,6 +9,10 @@ export const METRIC_RULES = {
   mood: { min: 1, max: 5, unit: 'rating', integer: true },
   energy: { min: 1, max: 5, unit: 'rating', integer: true },
   weightKg: { min: 25, max: 300, unit: 'kg', integer: false },
+  // From the phone (Health Connect), shown in the daily log only; not part of the score.
+  kcalBurned: { min: 0, max: 20000, unit: 'kcal', integer: true },
+  distanceM: { min: 0, max: 300000, unit: 'm', integer: false },
+  restingHeartRate: { min: 20, max: 250, unit: 'bpm', integer: true },
 } as const;
 export type MetricType = keyof typeof METRIC_RULES;
 export type MetricValues = Partial<Record<MetricType, number>>;

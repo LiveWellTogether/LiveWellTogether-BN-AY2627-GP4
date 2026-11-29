@@ -5,6 +5,11 @@ describe('prototype-v1 score contract', () => {
   it('has no fabricated empty-day score', () => {
     expect(calculateScore({}).value).toBeNull();
   });
+  it('does not score the phone metrics that are shown only', () => {
+    const shown = { kcalBurned: 2200, distanceM: 5200, restingHeartRate: 58 };
+    expect(calculateScore(shown).value).toBeNull();
+    expect(calculateScore({ steps: 4000, ...shown }).value).toBe(50);
+  });
   it('reweights partial days and distinguishes zero from missing', () => {
     expect(calculateScore({ steps: 4000 }).value).toBe(50);
     expect(calculateScore({ waterMl: 0 }).value).toBe(0);
