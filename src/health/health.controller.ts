@@ -63,7 +63,13 @@ export class HealthController {
       await this.wellness.save(request.userId, {
         date: entry.date,
         source: 'device',
-        metrics: [{ type: 'steps', value: entry.steps }],
+        metrics: [
+          { type: 'steps', value: entry.steps },
+          // Also a daily metric, so the daily log can show the distance next to the steps.
+          ...(entry.distanceM !== undefined
+            ? [{ type: 'distanceM' as const, value: entry.distanceM }]
+            : []),
+        ],
       });
     await this.prisma.$transaction(
       dto.entries.map((entry) =>
